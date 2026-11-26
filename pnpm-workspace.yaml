@@ -1,0 +1,13 @@
+packages:
+  - sdk
+
+catalog:
+  '@biomejs/biome': 2.6.9
+  '@types/node': 24.19.4
+  '@vitest/coverage-v8': 5.1.2
+  openapi-typescript: 7.13.0
+  typescript: 5.9.3
+  vitest: 5.1.2
+
+# Refuse a release younger than minimumReleaseAge instead of excluding it from the check (TS-37).
+minimumReleaseAgeStrict: true
