@@ -6,7 +6,16 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["sdk/**", "platform/typescript/**", "*.json", "*.jsonc", "!**/dist", "!**/generated", "!**/*.md"]
+    "includes": [
+      "sdk/**",
+      "examples/**",
+      "platform/typescript/**",
+      "*.json",
+      "*.jsonc",
+      "!**/dist",
+      "!**/generated",
+      "!**/*.md"
+    ]
   },
   "formatter": {
     "indentStyle": "space",
