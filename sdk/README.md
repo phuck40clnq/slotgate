@@ -21,7 +21,7 @@ A call rejects with one of two errors:
 | `SlotGateApiError` | Slot Gate answers with an error response | `status`, and the `code` and `traceId` of the error contract |
 | `SlotGateTransportError` | No readable answer arrives | `code`: `SDK_NETWORK_FAILURE` or `SDK_UNREADABLE_RESPONSE` |
 
-A call given an aborted `signal` rejects with the reason of that signal, and a call whose `getTicket` rejects fails with the error of `getTicket`, since both come from the caller.
+An aborted `signal` rejects a call with its reason, and a failing `getTicket` with its own error, since both come from the caller.
 
 ## Configuration
 
