@@ -22,7 +22,7 @@ The repository of Slot Gate, a course registration platform shared by many schoo
 | [`platform/typescript/`](platform/typescript/README.md) | | Shared compiler configuration of TypeScript packages |
 | [`templates/spring-boot-service/`](templates/spring-boot-service/README.md) | | Template every Java service is copied from |
 | [`sdk/`](sdk/README.md) | | TypeScript software development kit (SDK) that a school's pages use to call Slot Gate |
-| [`examples/demo-school/`](examples/demo-school/README.md) | 3000 | Fictional school whose pages call Slot Gate through the SDK |
+| [`examples/demo-school/`](examples/demo-school/README.md) | 3000, 3001 | Fictional school whose pages call Slot Gate through the SDK, and whose server signs its students in |
 | [`infrastructure/postgres/`](infrastructure/postgres/README.md) | 5432 | One PostgreSQL database and role per service |
 | [`infrastructure/kafka/`](infrastructure/kafka/README.md) | 9092, 8081, 2181 | Kafka, Schema Registry and ZooKeeper |
 | [`infrastructure/load-tests/`](infrastructure/load-tests/README.md) | | k6 scripts that measure the services under load |

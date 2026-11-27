@@ -18,6 +18,8 @@ node_modules/
 .env
 .env.*
 !.env.example
+# Dev tickets of the demo school server: each one lets anyone act as a student until it expires.
+dev-tickets.json
 *.key
 private.pem
 public.pem
