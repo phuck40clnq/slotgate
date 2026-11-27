@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { SchoolServerError } from '../../app/school-server.ts';
 import { RequireSignIn } from '../../app/sign-in.tsx';
 import { FakeSlotGateClient } from '../../testing/fake-slot-gate-client.ts';
-import { anErrorBody, aSection, sectionList } from '../../testing/fixtures.ts';
-import { renderPage } from '../../testing/render-page.tsx';
+import { aHold, anErrorBody, aSection, aStudentHold, sectionList, studentHoldList } from '../../testing/fixtures.ts';
+import { renderPage, renderRoutes } from '../../testing/render-page.tsx';
 import { SectionListPage } from './section-list-page.tsx';
 
 describe('SectionListPage', () => {
@@ -15,7 +15,7 @@ describe('SectionListPage', () => {
 
     renderPage(<SectionListPage />, { client });
 
-    expect(await screen.findByRole('row', { name: 'SIM101 1 Nhập môn lập trình 42 60' })).toBeDefined();
+    expect(await screen.findByRole('row', { name: 'SIM101 1 Nhập môn lập trình 42 60 Giữ chỗ' })).toBeDefined();
   });
 
   it('marks a section without seats left as full', async () => {
@@ -24,7 +24,7 @@ describe('SectionListPage', () => {
 
     renderPage(<SectionListPage />, { client });
 
-    expect(await screen.findByRole('row', { name: 'SIM102 1 Cấu trúc dữ liệu Hết chỗ 60' })).toBeDefined();
+    expect(await screen.findByRole('row', { name: 'SIM102 1 Cấu trúc dữ liệu Hết chỗ 60 Giữ chỗ' })).toBeDefined();
   });
 
   it('says so when no section is open', async () => {
@@ -106,5 +106,110 @@ describe('SectionListPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Thử lại' }));
 
     expect(await screen.findByRole('table')).toBeDefined();
+  });
+});
+
+describe('SectionListPage, holding a seat', () => {
+  const secondSection = aSection({ sectionId: '7a2d3c0f-4e5b-4d9f-8b62-3f8e1c7d5a24', code: 'SIM102 1' });
+
+  it('holds a seat in the chosen section and opens its countdown', async () => {
+    const client = new FakeSlotGateClient();
+    client.listsSections(sectionList(aSection(), secondSection));
+    client.holdsSeat(aHold());
+    client.listsStudentHolds(studentHoldList(aStudentHold()));
+    renderRoutes('/', { client });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Giữ chỗ lớp SIM101 1' }));
+
+    expect(await screen.findByRole('heading', { name: 'Giữ chỗ lớp SIM101 1' })).toBeDefined();
+    expect(client.reservedSections).toEqual([aSection().sectionId]);
+  });
+
+  it('retries a hold that failed on the way, since holding again cannot hold a second seat', async () => {
+    const client = new FakeSlotGateClient();
+    client.listsSections(sectionList(aSection()));
+    client.failsToHoldWith(new SlotGateTransportError('SDK_NETWORK_FAILURE', 'Simulated', {}));
+    client.holdsSeat(aHold());
+    client.listsStudentHolds(studentHoldList(aStudentHold()));
+    renderRoutes('/', { client });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Giữ chỗ lớp SIM101 1' }));
+
+    expect(await screen.findByRole('heading', { name: 'Giữ chỗ lớp SIM101 1' })).toBeDefined();
+    expect(client.reservedSections).toEqual([aSection().sectionId, aSection().sectionId]);
+  });
+
+  it('offers no hold in a section without seats left', async () => {
+    const client = new FakeSlotGateClient();
+    client.listsSections(sectionList(aSection({ seatsLeft: 0 })));
+
+    renderPage(<SectionListPage />, { client });
+
+    expect((await screen.findByRole('button', { name: 'Giữ chỗ lớp SIM101 1' })).hasAttribute('disabled')).toBe(true);
+  });
+
+  it('lets no second hold start while one is on its way', async () => {
+    const client = new FakeSlotGateClient();
+    client.listsSections(sectionList(aSection(), secondSection));
+    client.holdStaysPending();
+    renderPage(<SectionListPage />, { client });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Giữ chỗ lớp SIM101 1' }));
+
+    const buttons = [
+      await screen.findByRole('button', { name: 'Đang giữ chỗ lớp SIM101 1' }),
+      screen.getByRole('button', { name: 'Giữ chỗ lớp SIM102 1' }),
+    ];
+    expect(buttons.map((button) => button.hasAttribute('disabled'))).toEqual([true, true]);
+  });
+
+  it('says the section has just filled up and lists the sections again', async () => {
+    const client = new FakeSlotGateClient();
+    client.listsSections(sectionList(aSection({ seatsLeft: 1 })));
+    client.failsToHoldWith(new SlotGateApiError(409, anErrorBody('SECTION_FULL')));
+    client.listsSections(sectionList(aSection({ seatsLeft: 0 })));
+    renderPage(<SectionListPage />, { client });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Giữ chỗ lớp SIM101 1' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Lớp SIM101 1 vừa hết chỗ.');
+    expect(await screen.findByRole('cell', { name: 'Hết chỗ' })).toBeDefined();
+  });
+
+  it.each([
+    ['a closed section', new SlotGateApiError(404, anErrorBody('SECTION_NOT_FOUND')), 'Lớp SIM101 1 không còn mở.'],
+    ['a rejected ticket', new SlotGateApiError(401, anErrorBody('GATEWAY_401')), 'Vé không hợp lệ hoặc đã hết hạn.'],
+    [
+      'an unreadable response',
+      new SlotGateTransportError('SDK_UNREADABLE_RESPONSE', 'Simulated', { status: 502 }),
+      'Không giữ được chỗ ở lớp SIM101 1 (mã lỗi SDK_UNREADABLE_RESPONSE).',
+    ],
+  ])('explains a hold refused for %s', async (_case, error, message) => {
+    const client = new FakeSlotGateClient();
+    client.listsSections(sectionList(aSection()));
+    client.failsToHoldWith(error);
+    client.listsSections(sectionList(aSection()));
+    renderPage(<SectionListPage />, { client });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Giữ chỗ lớp SIM101 1' }));
+
+    expect((await screen.findByRole('alert')).textContent).toContain(message);
+  });
+
+  it('holds the seat when the student tries again after the retries ran out', async () => {
+    const networkFailure = new SlotGateTransportError('SDK_NETWORK_FAILURE', 'Simulated', {});
+    const client = new FakeSlotGateClient();
+    client.listsSections(sectionList(aSection()));
+    client.failsToHoldWith(networkFailure);
+    client.failsToHoldWith(networkFailure);
+    client.failsToHoldWith(networkFailure);
+    client.holdsSeat(aHold());
+    client.listsStudentHolds(studentHoldList(aStudentHold()));
+    renderRoutes('/', { client });
+    fireEvent.click(await screen.findByRole('button', { name: 'Giữ chỗ lớp SIM101 1' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Thử lại' }));
+
+    expect(await screen.findByRole('heading', { name: 'Giữ chỗ lớp SIM101 1' })).toBeDefined();
   });
 });

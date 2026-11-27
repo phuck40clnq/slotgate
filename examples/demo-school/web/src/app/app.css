@@ -85,3 +85,8 @@ button {
   align-self: flex-start;
   padding: 0.4rem 1rem;
 }
+
+.hold-countdown [role="timer"] {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}

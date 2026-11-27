@@ -1,27 +1,47 @@
-import { type Section, SlotGateApiError, SlotGateTransportError } from '@slotgate/sdk';
-import { useQuery } from '@tanstack/react-query';
-import { SchoolServerError } from '../../app/school-server.ts';
-import { useSignOut } from '../../app/sign-in.tsx';
+import { type Section, SlotGateApiError } from '@slotgate/sdk';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router';
+import { describeFailure, type Failure, FailureNotice } from '../../app/failure-notice.tsx';
+import { shouldRetry } from '../../app/query-client.ts';
+import { sectionsKey, studentHoldsKey } from '../../app/query-keys.ts';
 import { useSlotGate } from '../../app/slot-gate.tsx';
 
-/** Every open section with its seats left, as the student sees it before holding one. */
+/** Every open section with its seats left, where the student holds a seat. */
 export function SectionListPage() {
   const client = useSlotGate();
   const sections = useQuery({
-    queryKey: ['sections'],
+    queryKey: sectionsKey,
     queryFn: ({ signal }) => client.listSections({ signal }),
   });
+  const holding = useHoldSeat();
   return (
     <section aria-labelledby="sections-heading">
       <h1 id="sections-heading">Danh sách lớp học phần</h1>
+      {holding.status === 'error' && (
+        <FailureNotice
+          failure={describeHoldFailure(holding.error, holding.variables)}
+          onRetry={() => holding.mutate(holding.variables)}
+        />
+      )}
       {(() => {
         switch (sections.status) {
           case 'pending':
             return <p role="status">Đang tải danh sách lớp…</p>;
           case 'error':
-            return <LoadFailure error={sections.error} onRetry={() => sections.refetch()} />;
+            return (
+              <FailureNotice
+                failure={describeFailure(sections.error, 'Không tải được danh sách lớp')}
+                onRetry={() => sections.refetch()}
+              />
+            );
           case 'success':
-            return <SectionTable sections={sections.data.sections} />;
+            return (
+              <SectionTable
+                sections={sections.data.sections}
+                holdingSectionId={holding.isPending ? holding.variables.sectionId : undefined}
+                onHold={(section) => holding.mutate(section)}
+              />
+            );
           default: {
             const unhandled: never = sections;
             throw new Error(`Unhandled query state ${String(unhandled)}`);
@@ -32,7 +52,36 @@ export function SectionListPage() {
   );
 }
 
-function SectionTable({ sections }: { readonly sections: readonly Section[] }) {
+function useHoldSeat() {
+  const client = useSlotGate();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (section: Section) => client.reserveSeat(section.sectionId),
+    // Holding again returns the hold the student already has (ADR-0006), so a retry never holds a second seat.
+    retry: (failureCount, error) => shouldRetry(failureCount, error),
+    onSuccess: async (hold) => {
+      await queryClient.invalidateQueries({ queryKey: studentHoldsKey });
+      await navigate(`/holds/${hold.holdId}`);
+    },
+    onError: async (error) => {
+      // The section filled up or closed after the list arrived, so the list on the page is out of date.
+      if (isApiError(error, 'SECTION_FULL') || isApiError(error, 'SECTION_NOT_FOUND')) {
+        await queryClient.invalidateQueries({ queryKey: sectionsKey });
+      }
+    },
+  });
+}
+
+function SectionTable({
+  sections,
+  holdingSectionId,
+  onHold,
+}: {
+  readonly sections: readonly Section[];
+  readonly holdingSectionId: string | undefined;
+  readonly onHold: (section: Section) => void;
+}) {
   if (sections.length === 0) {
     return <p>Chưa có lớp nào mở.</p>;
   }
@@ -45,59 +94,46 @@ function SectionTable({ sections }: { readonly sections: readonly Section[] }) {
           <th scope="col">Tên học phần</th>
           <th scope="col">Còn trống</th>
           <th scope="col">Sĩ số</th>
+          <th scope="col">Đăng ký</th>
         </tr>
       </thead>
       <tbody>
-        {sections.map((section) => (
-          <tr key={section.sectionId}>
-            <td>{section.code}</td>
-            <td>{section.title}</td>
-            <td>{section.seatsLeft === 0 ? 'Hết chỗ' : section.seatsLeft}</td>
-            <td>{section.capacity}</td>
-          </tr>
-        ))}
+        {sections.map((section) => {
+          const holdingThis = section.sectionId === holdingSectionId;
+          return (
+            <tr key={section.sectionId}>
+              <td>{section.code}</td>
+              <td>{section.title}</td>
+              <td>{section.seatsLeft === 0 ? 'Hết chỗ' : section.seatsLeft}</td>
+              <td>{section.capacity}</td>
+              <td>
+                <button
+                  type="button"
+                  aria-label={`${holdingThis ? 'Đang giữ chỗ' : 'Giữ chỗ'} lớp ${section.code}`}
+                  disabled={section.seatsLeft === 0 || holdingSectionId !== undefined}
+                  onClick={() => onHold(section)}
+                >
+                  {holdingThis ? 'Đang giữ chỗ…' : 'Giữ chỗ'}
+                </button>
+              </td>
+            </tr>
+          );
+        })}
       </tbody>
     </table>
   );
 }
 
-type Failure =
-  | { readonly kind: 'ticket-rejected'; readonly message: string }
-  | { readonly kind: 'retryable'; readonly message: string };
-
-function LoadFailure({ error, onRetry }: { readonly error: Error; readonly onRetry: () => void }) {
-  const signOut = useSignOut();
-  const failure = describeFailure(error);
-  return (
-    <div role="alert" className="load-failure">
-      <p>{failure.message}</p>
-      {failure.kind === 'ticket-rejected' ? (
-        <button type="button" onClick={signOut}>
-          Đăng nhập lại
-        </button>
-      ) : (
-        <button type="button" onClick={onRetry}>
-          Thử lại
-        </button>
-      )}
-    </div>
-  );
+function describeHoldFailure(error: Error, section: Section): Failure {
+  if (isApiError(error, 'SECTION_FULL')) {
+    return { kind: 'final', message: `Lớp ${section.code} vừa hết chỗ.` };
+  }
+  if (isApiError(error, 'SECTION_NOT_FOUND')) {
+    return { kind: 'final', message: `Lớp ${section.code} không còn mở.` };
+  }
+  return describeFailure(error, `Không giữ được chỗ ở lớp ${section.code}`);
 }
 
-function describeFailure(error: Error): Failure {
-  if (error instanceof SchoolServerError) {
-    return error.status === 401
-      ? { kind: 'ticket-rejected', message: 'Phiên đăng nhập đã hết hạn.' }
-      : { kind: 'retryable', message: `Trường Demo chưa cấp được vé Slot Gate cho bạn (mã lỗi ${error.code}).` };
-  }
-  if (error instanceof SlotGateApiError && error.status === 401) {
-    return { kind: 'ticket-rejected', message: 'Vé không hợp lệ hoặc đã hết hạn.' };
-  }
-  if (error instanceof SlotGateTransportError && error.code === 'SDK_NETWORK_FAILURE') {
-    return { kind: 'retryable', message: 'Không kết nối được Slot Gate. Kiểm tra mạng rồi thử lại.' };
-  }
-  if (error instanceof SlotGateApiError || error instanceof SlotGateTransportError) {
-    return { kind: 'retryable', message: `Không tải được danh sách lớp (mã lỗi ${error.code}).` };
-  }
-  return { kind: 'retryable', message: 'Không tải được danh sách lớp.' };
+function isApiError(error: Error, code: string): boolean {
+  return error instanceof SlotGateApiError && error.code === code;
 }
