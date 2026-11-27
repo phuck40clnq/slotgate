@@ -1,7 +1,8 @@
 import { SlotGateApiError, SlotGateTransportError } from '@slotgate/sdk';
 import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { RequireDevTicket } from '../../app/dev-ticket.tsx';
+import { SchoolServerError } from '../../app/school-server.ts';
+import { RequireSignIn } from '../../app/sign-in.tsx';
 import { FakeSlotGateClient } from '../../testing/fake-slot-gate-client.ts';
 import { anErrorBody, aSection, sectionList } from '../../testing/fixtures.ts';
 import { renderPage } from '../../testing/render-page.tsx';
@@ -61,6 +62,16 @@ describe('SectionListPage', () => {
       new SlotGateTransportError('SDK_UNREADABLE_RESPONSE', 'Simulated', { status: 502 }),
       'Không tải được danh sách lớp (mã lỗi SDK_UNREADABLE_RESPONSE).',
     ],
+    [
+      'no ticket from the school',
+      new SchoolServerError(503, 'TICKET_UNAVAILABLE'),
+      'Trường Demo chưa cấp được vé Slot Gate cho bạn (mã lỗi TICKET_UNAVAILABLE).',
+    ],
+    [
+      'a session that expired at the school',
+      new SchoolServerError(401, 'NOT_SIGNED_IN'),
+      'Phiên đăng nhập đã hết hạn.',
+    ],
     ['an error outside the SDK', new Error('Simulated'), 'Không tải được danh sách lớp.'],
   ])('explains %s', async (_case, error, message) => {
     const client = new FakeSlotGateClient();
@@ -71,19 +82,19 @@ describe('SectionListPage', () => {
     expect((await screen.findByRole('alert')).textContent).toContain(message);
   });
 
-  it('asks for another ticket when the gateway rejects the ticket', async () => {
+  it('signs the student out to sign in again when the gateway rejects the ticket', async () => {
     const client = new FakeSlotGateClient();
     client.failsWith(new SlotGateApiError(401, anErrorBody('GATEWAY_401')));
     renderPage(
-      <RequireDevTicket>
+      <RequireSignIn>
         <SectionListPage />
-      </RequireDevTicket>,
+      </RequireSignIn>,
       { client },
     );
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Nhập vé khác' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Đăng nhập lại' }));
 
-    expect(screen.getByRole('heading', { name: 'Vé thử' })).toBeDefined();
+    expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeDefined();
   });
 
   it('lists the sections after a retry once Slot Gate answers again', async () => {

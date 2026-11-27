@@ -56,7 +56,7 @@ Requirements: Node 24.15 or later and pnpm 11, with the gateway, `auth-service` 
    pnpm --filter demo-school-web run dev
    ```
 
-5. Paste a development ticket when the page asks for one, such as the `token` that `POST /api/auth/login` returns.
+5. Sign in on the page with a seeded account. The Vite proxy forwards `/api` to the server, and the pages get each Slot Gate ticket from it.
 
 ## Test
 
@@ -72,7 +72,8 @@ Page tests render in `jsdom` with Testing Library and replace the SDK with a han
 | Path | Holds |
 |---|---|
 | `web/src/pages/sections/` | The list of sections at `/`, with seats left and capacity |
-| `web/src/app/dev-ticket.tsx` | The development ticket, kept in the `sessionStorage` of the tab, until the pages sign in through the server |
+| `web/src/app/sign-in.tsx` | The sign-in form and the session of the student, read from the server of the demo school |
+| `web/src/app/ticket.ts` | The `getTicket` of the SDK, which keeps the ticket in the query cache until 30 seconds before it expires |
 | `web/src/app/credit.ts` | The source credit that the footer of every page shows in Vietnamese |
 | `server/src/app.ts` | The routes, the session cookie and the error bodies |
 | `server/src/tickets.ts` | `issueTicket`, whose inside reads the ticket file until Slot Gate issues tickets for the API key of the school |

@@ -6,7 +6,8 @@ const port = 3000;
 
 export default defineConfig({
   plugins: [react()],
-  server: { port, strictPort: true },
+  // Only the calls to the demo school's own server go through the proxy; the SDK calls the gateway across origins.
+  server: { port, strictPort: true, proxy: { '/api': 'http://localhost:3001' } },
   preview: { port, strictPort: true },
   test: {
     environment: 'jsdom',

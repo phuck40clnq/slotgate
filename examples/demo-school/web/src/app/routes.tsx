@@ -1,7 +1,7 @@
 import type { RouteObject } from 'react-router';
 import { SectionListPage } from '../pages/sections/section-list-page.tsx';
-import { RequireDevTicket } from './dev-ticket.tsx';
 import { Layout } from './layout.tsx';
+import { RequireSignIn } from './sign-in.tsx';
 
 export const routes: RouteObject[] = [
   {
@@ -10,9 +10,9 @@ export const routes: RouteObject[] = [
       {
         index: true,
         element: (
-          <RequireDevTicket>
+          <RequireSignIn>
             <SectionListPage />
-          </RequireDevTicket>
+          </RequireSignIn>
         ),
       },
     ],
