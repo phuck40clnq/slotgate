@@ -1,9 +1,12 @@
 export {
   createSlotGateClient,
+  type SeatHold,
   type Section,
   type SectionList,
   type SlotGateClient,
   type SlotGateClientOptions,
+  type StudentHold,
+  type StudentHoldList,
 } from './client.ts';
 export {
   type ErrorResponse,

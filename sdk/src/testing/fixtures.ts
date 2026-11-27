@@ -1,11 +1,41 @@
-import type { SectionList } from '../client.ts';
+import type { SeatHold, SectionList, StudentHoldList } from '../client.ts';
 import type { ErrorResponse } from '../errors.ts';
+
+export const sectionId = '6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13';
+
+export function aSeatHold(): SeatHold {
+  return {
+    holdId: 'b2d4e6f8-1a3c-4e5f-8a7b-9c0d1e2f3a4b',
+    sectionId,
+    studentId: '00000000-0000-0000-0000-00000000000a',
+    heldAt: '2026-11-27T10:00:00Z',
+    expiresAt: '2026-11-27T10:05:00Z',
+    status: 'HELD',
+  };
+}
+
+export function aStudentHoldList(): StudentHoldList {
+  const { holdId, heldAt, expiresAt } = aSeatHold();
+  return {
+    holds: [
+      {
+        holdId,
+        sectionId,
+        sectionCode: 'SIM101 1',
+        sectionTitle: 'Introduction to Programming',
+        heldAt,
+        expiresAt,
+        status: 'HELD',
+      },
+    ],
+  };
+}
 
 export function aSectionList(): SectionList {
   return {
     sections: [
       {
-        sectionId: '6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13',
+        sectionId,
         code: 'SIM101 1',
         title: 'Introduction to Programming',
         capacity: 60,

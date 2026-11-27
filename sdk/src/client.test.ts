@@ -8,13 +8,14 @@ import {
   json,
   startFakeGateway,
   text,
+  withHeader,
 } from './testing/fake-gateway.ts';
-import { anErrorBody, aSectionList } from './testing/fixtures.ts';
+import { anErrorBody, aSeatHold, aSectionList, aStudentHoldList, sectionId } from './testing/fixtures.ts';
 
 const getTicket = async () => 'ticket-1';
 
-async function gatewayAnswering(response: CannedResponse): Promise<FakeGateway> {
-  const gateway = await startFakeGateway(response);
+async function gatewayAnswering(first: CannedResponse, ...later: CannedResponse[]): Promise<FakeGateway> {
+  const gateway = await startFakeGateway(first, ...later);
   onTestFinished(() => gateway.close());
   return gateway;
 }
@@ -143,5 +144,107 @@ describe('createSlotGateClient', () => {
     const create = () => createSlotGateClient({ baseUrl: 'ftp://gateway.example.edu', getTicket });
 
     expect(create).toThrow(TypeError);
+  });
+});
+
+describe('reserveSeat', () => {
+  it.each([201, 200])('returns the hold that the gateway answers with %i', async (status) => {
+    const gateway = await gatewayAnswering(json(status, aSeatHold()));
+    const client = createSlotGateClient({ baseUrl: gateway.baseUrl, getTicket });
+
+    const hold = await client.reserveSeat(sectionId);
+
+    expect(hold).toEqual(aSeatHold());
+  });
+
+  it('posts the ticket to the holds of the section', async () => {
+    const gateway = await gatewayAnswering(json(201, aSeatHold()));
+    const client = createSlotGateClient({ baseUrl: gateway.baseUrl, getTicket });
+
+    await client.reserveSeat(sectionId);
+
+    expect(gateway.requests).toMatchObject([
+      {
+        method: 'POST',
+        path: `/api/seat-inventory/sections/${sectionId}/holds`,
+        headers: { authorization: 'Bearer ticket-1' },
+      },
+    ]);
+  });
+
+  it('keeps a section ID inside its own path segment', async () => {
+    const gateway = await gatewayAnswering(json(201, aSeatHold()));
+    const client = createSlotGateClient({ baseUrl: gateway.baseUrl, getTicket });
+
+    await client.reserveSeat('../sections');
+
+    expect(gateway.requests).toMatchObject([{ path: '/api/seat-inventory/sections/..%2Fsections/holds' }]);
+  });
+
+  it('rejects with the code of a section that has no seats left', async () => {
+    const gateway = await gatewayAnswering(json(409, anErrorBody('SECTION_FULL')));
+    const client = createSlotGateClient({ baseUrl: gateway.baseUrl, getTicket });
+
+    const holding = client.reserveSeat(sectionId);
+
+    await expect(holding).rejects.toMatchObject({ status: 409, code: 'SECTION_FULL' });
+  });
+});
+
+describe('listStudentHolds', () => {
+  it('returns the holds that the gateway lists', async () => {
+    const gateway = await gatewayAnswering(json(200, aStudentHoldList()));
+    const client = createSlotGateClient({ baseUrl: gateway.baseUrl, getTicket });
+
+    const holds = await client.listStudentHolds();
+
+    expect(holds).toEqual(aStudentHoldList());
+  });
+
+  it('asks for the holds of the student of the ticket', async () => {
+    const gateway = await gatewayAnswering(json(200, aStudentHoldList()));
+    const client = createSlotGateClient({ baseUrl: gateway.baseUrl, getTicket });
+
+    await client.listStudentHolds();
+
+    expect(gateway.requests).toMatchObject([
+      { method: 'GET', path: '/api/seat-inventory/me/holds', headers: { authorization: 'Bearer ticket-1' } },
+    ]);
+  });
+});
+
+describe('serverNow', () => {
+  const now = () => Date.parse('2026-11-27T10:00:00.000Z');
+  const date = 'Fri, 27 Nov 2026 10:00:30 GMT';
+
+  it('follows the Date of an answer from behind the gateway', async () => {
+    const gateway = await gatewayAnswering(withHeader('Date', date, json(200, aSectionList())));
+    const client = createSlotGateClient({ baseUrl: gateway.baseUrl, getTicket, now });
+
+    await client.listSections();
+
+    expect(client.serverNow().toISOString()).toBe('2026-11-27T10:00:31.000Z');
+  });
+
+  it('also learns from an error that the seat inventory answers', async () => {
+    const gateway = await gatewayAnswering(withHeader('Date', date, json(409, anErrorBody('SECTION_FULL'))));
+    const client = createSlotGateClient({ baseUrl: gateway.baseUrl, getTicket, now });
+
+    await Promise.allSettled([client.reserveSeat(sectionId)]);
+
+    expect(client.serverNow().toISOString()).toBe('2026-11-27T10:00:31.000Z');
+  });
+
+  it('keeps its estimate after an answer that the gateway makes itself, without a Date', async () => {
+    const gateway = await gatewayAnswering(
+      withHeader('Date', date, json(200, aSectionList())),
+      json(401, anErrorBody('GATEWAY_401')),
+    );
+    const client = createSlotGateClient({ baseUrl: gateway.baseUrl, getTicket, now });
+    await client.listSections();
+
+    await Promise.allSettled([client.listSections()]);
+
+    expect(client.serverNow().toISOString()).toBe('2026-11-27T10:00:31.000Z');
   });
 });
