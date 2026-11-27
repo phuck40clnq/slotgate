@@ -1,7 +1,6 @@
 package com.example.gateway.error;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,6 +12,7 @@ import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 
+import com.example.gateway.filter.requestid.RequestIdFilter;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import reactor.core.publisher.Mono;
@@ -54,9 +54,7 @@ public class GlobalErrorHandler implements ErrorWebExceptionHandler {
             MediaType.APPLICATION_JSON
         );
 
-        String traceId = Optional.ofNullable(
-            exchange.getRequest().getHeaders().getFirst("X-Trace-Id")
-        ).orElse("N/A");
+        String traceId = RequestIdFilter.requestIdOf(exchange);
 
         ErrorResponse body = new ErrorResponse(
             errorCode.code(),
