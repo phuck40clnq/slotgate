@@ -20,7 +20,12 @@ export function HoldPage() {
       {(() => {
         switch (holds.status) {
           case 'pending':
-            return <p role="status">Đang tải chỗ đã giữ…</p>;
+            return (
+              <>
+                <h1 id="hold-heading">Giữ chỗ</h1>
+                <p role="status">Đang tải chỗ đã giữ…</p>
+              </>
+            );
           case 'error':
             return (
               <>

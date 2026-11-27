@@ -85,6 +85,15 @@ describe('HoldPage', () => {
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Đang tải chỗ đã giữ…'));
   });
 
+  it('names the page while the holds load', async () => {
+    const client = new FakeSlotGateClient();
+    client.studentHoldsStayPending();
+
+    renderRoutes(holdPath, { client });
+
+    expect(await screen.findByRole('region', { name: 'Giữ chỗ' })).toBeDefined();
+  });
+
   it('explains a failure to read the holds', async () => {
     const client = new FakeSlotGateClient();
     client.failsToListHoldsWith(new SlotGateApiError(503, anErrorBody('GATEWAY_503')));
