@@ -37,8 +37,6 @@ public class GlobalErrorHandler implements ErrorWebExceptionHandler {
         this.resolver = resolver;
     }
 
-    /** TODO: Temporary add to lack of warnings */
-    @SuppressWarnings("null")
     @Override
     public Mono<Void> handle(ServerWebExchange exchange, Throwable ex) {
         ServerHttpResponse response = exchange.getResponse();

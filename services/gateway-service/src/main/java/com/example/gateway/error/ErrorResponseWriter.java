@@ -20,8 +20,6 @@ public class ErrorResponseWriter {
         this.objectMapper = objectMapper;
     }
 
-    @SuppressWarnings("null")
-    // TODO: SuppressWarnings("null")
     public Mono<Void> write(
         ServerWebExchange exchange,
         HttpStatus status,
