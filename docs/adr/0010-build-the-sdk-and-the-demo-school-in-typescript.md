@@ -2,16 +2,16 @@
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
-ADR-0009 proposes that schools call Slot Gate from their own pages through an SDK, shown by a fictional demo school. Both run partly in a browser, so they are written in JavaScript or a language compiled to it. On 2026-11-26 the project owner chose TypeScript, React, Vite, React Router and TanStack Query for the pages, and Node for the demo school's server.
+ADR-0009 decides that schools call Slot Gate from their own pages through an SDK, shown by a fictional demo school. Both run partly in a browser, so they are written in JavaScript or a language compiled to it. On 2026-11-26 the project owner chose TypeScript, React, Vite, React Router and TanStack Query for the pages, and Node for the demo school's server.
 
 Constraints:
 
 - The [seat inventory contract](../../contracts/openapi/seat-inventory/seat-inventory.openapi.yaml) describes the paths behind the gateway, `/api/v1/seat-inventory/...`, and the `X-Internal-User-Id` header the gateway sets. A browser calls `/api/seat-inventory/...` with a token instead.
-- A school's page runs on its own origin, and the gateway accepts cross-origin requests only from `http://localhost:3000`, fixed in `CorsConfig`.
+- A school's page runs on its own origin, and the gateway accepts cross-origin requests only from the origins in its `CORS_ALLOWED_ORIGINS` variable.
 - CODE-35 keeps dependency versions in one place per language, and every dependency is one more package to update and trust.
 
 On the development laptop, Node 24.22 runs `node main.ts` without a flag or a warning, where `main.ts` imports another `.ts` file. Node documents [type stripping](https://nodejs.org/api/typescript.html#type-stripping) as stable since 24.12, for syntax it can erase.
@@ -35,8 +35,8 @@ Write the SDK and the demo school in TypeScript, in one pnpm workspace at the re
 | Folder | Holds | Runs in |
 |---|---|---|
 | `sdk/` | The SDK, compiled by `tsc` to JavaScript modules with type declarations | Browsers |
-| `examples/truong-demo/web/` | The demo school's pages, with React, Vite, React Router and TanStack Query | Browsers |
-| `examples/truong-demo/server/` | The demo school's server, with Fastify: sign-in of seeded accounts, the API key, tickets for the SDK, webhooks | Node 24 |
+| `examples/demo-school/web/` | The demo school's pages, with React, Vite, React Router and TanStack Query | Browsers |
+| `examples/demo-school/server/` | The demo school's server, with Fastify: sign-in of seeded accounts, the API key, tickets for the SDK, webhooks | Node 24 |
 | `platform/typescript/` | The shared compiler configuration | Build only |
 
 - Dependency versions live in the catalog of the root `pnpm-workspace.yaml`. CODE-35 changes to allow it, because pnpm reads catalogs only there.
@@ -46,7 +46,7 @@ Write the SDK and the demo school in TypeScript, in one pnpm workspace at the re
 - The demo school imports the SDK by its package name only, as a school would.
 - Biome lints and formats every package, and Vitest tests every package.
 - The pages call the gateway directly, and the Vite proxy forwards only the calls to the demo school's own server.
-- The gateway reads its allowed origins from an environment variable. A list per tenant, where each school registers its domains, comes with the tenant decision.
+- The origin of the demo school's pages is listed in the gateway's `CORS_ALLOWED_ORIGINS`. A list per tenant, where each school registers its domains, comes with the tenant decision.
 
 Each dependency enters with the first code that needs it:
 
@@ -77,5 +77,4 @@ Worse:
 - Fastify brings transitive packages of its own, each one more to update and trust.
 - Assumption: Biome covers fewer rules than ESLint with its plugins, so some mistakes reach review instead.
 - Generated types are committed and go stale when a contract changes without regenerating them.
-- Until the gateway reads origins from the environment, the pages must run on port 3000.
 - A static origin list means adding a school changes configuration and restarts the gateway.

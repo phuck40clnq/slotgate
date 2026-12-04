@@ -9,8 +9,8 @@ How TypeScript is written in `sdk/` and `examples/`, for everyone who writes or 
 | Folder | Contains |
 |---|---|
 | `sdk/src/` | `index.ts`, the only public entry, the modules behind it, and `generated/` |
-| `examples/truong-demo/web/src/` | `app/` for the router, the query client and the providers, and one folder per page in `pages/` |
-| `examples/truong-demo/server/src/` | `main.ts`, the configuration, and one module per group of routes |
+| `examples/demo-school/web/src/` | `app/` for the router, the query client and the providers, and one folder per page in `pages/` |
+| `examples/demo-school/server/src/` | `main.ts`, the configuration, and one module per group of routes |
 | `platform/typescript/` | `tsconfig.base.json`, which every package extends |
 
 ## Compiler and syntax
