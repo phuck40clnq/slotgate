@@ -17,11 +17,13 @@ body:
         - gateway
         - auth
         - user
+        - seat-inventory
         - contracts
         - platform
         - infra
         - ci
-        - frontend
+        - sdk
+        - examples
     validations:
       required: true
 
