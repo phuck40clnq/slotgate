@@ -14,7 +14,10 @@ export interface paths {
         /** List every section with the seats left, ordered by code */
         readonly get: operations["listSections"];
         readonly put?: never;
-        /** Open a section with a code, a title and a fixed number of seats */
+        /**
+         * Open a section with a code, a title and a fixed number of seats
+         * @description Called from inside the platform, never through the gateway, which answers a student token with `403` (`GATEWAY_403`). It declares no security scheme, because no caller of it has a credential yet. A second request with the same code, also a concurrent one or a retry after a lost response, opens nothing and gets `409`.
+         */
         readonly post: operations["openSection"];
         readonly delete?: never;
         readonly options?: never;
@@ -104,60 +107,163 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         readonly OpenSectionRequest: {
-            /** @description Unique among all sections, for example a course code and a group number */
+            /**
+             * @description Unique among all sections, for example a course code and a group number; not only spaces
+             * @example SIM101 1
+             */
             readonly code: string;
+            /**
+             * @description The title of the section, such as the name of its course; not only spaces
+             * @example Introduction to Programming
+             */
             readonly title: string;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description The number of seats, fixed once the section is open
+             * @example 60
+             */
             readonly capacity: number;
         };
         readonly SectionResponse: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The ID of the section
+             * @example 6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13
+             */
             readonly sectionId: string;
+            /**
+             * @description Unique among all sections
+             * @example SIM101 1
+             */
             readonly code: string;
+            /**
+             * @description The title of the section, such as the name of its course
+             * @example Introduction to Programming
+             */
             readonly title: string;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description The number of seats
+             * @example 60
+             */
             readonly capacity: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description The capacity minus the seats of held and confirmed holds. A hold that expired keeps its seat until the sweep gives it back.
+             * @example 42
+             */
             readonly seatsLeft: number;
         };
         readonly SectionsResponse: {
+            /**
+             * @description Every section, ordered by code
+             * @example [
+             *       {
+             *         "sectionId": "6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13",
+             *         "code": "SIM101 1",
+             *         "title": "Introduction to Programming",
+             *         "capacity": 60,
+             *         "seatsLeft": 42
+             *       }
+             *     ]
+             */
             readonly sections: readonly components["schemas"]["SectionResponse"][];
         };
         readonly SeatHoldResponse: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The ID of the hold
+             * @example b2d4e6f8-1a3c-4e5f-8a7b-9c0d1e2f3a4b
+             */
             readonly holdId: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The ID of the section the seat is in
+             * @example 6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13
+             */
             readonly sectionId: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The ID of the student who holds the seat, as in `X-Internal-User-Id`
+             * @example 00000000-0000-0000-0000-00000000000a
+             */
             readonly studentId: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the seat was held, in UTC
+             * @example 2026-11-26T08:00:00Z
+             */
             readonly heldAt: string;
             /**
              * Format: date-time
              * @description When a hold that is still `HELD` gives its seat back. Ignored once the hold is `CONFIRMED`.
+             * @example 2026-11-26T08:05:00Z
              */
             readonly expiresAt: string;
-            /** @enum {string} */
+            /**
+             * @description `HELD` until the student confirms the hold, then `CONFIRMED`, or `EXPIRED` once it expires
+             * @example HELD
+             * @enum {string}
+             */
             readonly status: "HELD" | "CONFIRMED" | "EXPIRED";
         };
         readonly StudentHoldsResponse: {
+            /**
+             * @description The current holds of the student, ordered by section code
+             * @example [
+             *       {
+             *         "holdId": "b2d4e6f8-1a3c-4e5f-8a7b-9c0d1e2f3a4b",
+             *         "sectionId": "6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13",
+             *         "sectionCode": "SIM101 1",
+             *         "sectionTitle": "Introduction to Programming",
+             *         "heldAt": "2026-11-26T08:00:00Z",
+             *         "expiresAt": "2026-11-26T08:05:00Z",
+             *         "status": "HELD"
+             *       }
+             *     ]
+             */
             readonly holds: readonly components["schemas"]["StudentHoldResponse"][];
         };
         readonly StudentHoldResponse: {
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The ID of the hold
+             * @example b2d4e6f8-1a3c-4e5f-8a7b-9c0d1e2f3a4b
+             */
             readonly holdId: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The ID of the section the seat is in
+             * @example 6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13
+             */
             readonly sectionId: string;
+            /**
+             * @description The code of the section
+             * @example SIM101 1
+             */
             readonly sectionCode: string;
+            /**
+             * @description The title of the section
+             * @example Introduction to Programming
+             */
             readonly sectionTitle: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When the seat was held, in UTC
+             * @example 2026-11-26T08:00:00Z
+             */
             readonly heldAt: string;
             /**
              * Format: date-time
              * @description When a hold that is still `HELD` leaves the list. Ignored once the hold is `CONFIRMED`.
+             * @example 2026-11-26T08:05:00Z
              */
             readonly expiresAt: string;
-            /** @enum {string} */
+            /**
+             * @description `HELD` until the student confirms the hold, then `CONFIRMED`
+             * @example HELD
+             * @enum {string}
+             */
             readonly status: "HELD" | "CONFIRMED";
         };
         readonly ErrorResponse: {
@@ -167,8 +273,62 @@ export interface components {
         };
     };
     responses: {
-        /** @description Error with a stable, machine-readable code */
-        readonly Error: {
+        /** @description The request breaks this contract, such as a missing field or a malformed ID (`INVALID_REQUEST`) */
+        readonly InvalidRequest: {
+            headers: {
+                readonly [name: string]: unknown;
+            };
+            content: {
+                readonly "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description The gateway found no valid student token (`GATEWAY_401`) */
+        readonly Unauthorized: {
+            headers: {
+                readonly [name: string]: unknown;
+            };
+            content: {
+                readonly "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description No section has this ID (`SECTION_NOT_FOUND`) */
+        readonly SectionNotFound: {
+            headers: {
+                readonly [name: string]: unknown;
+            };
+            content: {
+                readonly "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description An infrastructure failure the caller cannot fix, in this service (`INTERNAL_ERROR`) or in the gateway (`GATEWAY_500`) */
+        readonly InternalError: {
+            headers: {
+                readonly [name: string]: unknown;
+            };
+            content: {
+                readonly "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description The gateway could not connect to this service (`GATEWAY_502`) */
+        readonly BadGateway: {
+            headers: {
+                readonly [name: string]: unknown;
+            };
+            content: {
+                readonly "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description The gateway knows no instance of this service; the caller may retry later (`GATEWAY_503`) */
+        readonly ServiceUnavailable: {
+            headers: {
+                readonly [name: string]: unknown;
+            };
+            content: {
+                readonly "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description The connection to this service, or its answer, timed out at the gateway (`GATEWAY_504`) */
+        readonly GatewayTimeout: {
             headers: {
                 readonly [name: string]: unknown;
             };
@@ -178,10 +338,21 @@ export interface components {
         };
     };
     parameters: {
+        /**
+         * @description The ID of the section
+         * @example 6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13
+         */
         readonly SectionId: string;
+        /**
+         * @description The ID of a hold of the calling student in this section
+         * @example b2d4e6f8-1a3c-4e5f-8a7b-9c0d1e2f3a4b
+         */
         readonly HoldId: string;
-        /** @description Student identity, set by the gateway */
-        readonly StudentId: string;
+        /**
+         * @description The ID of the caller, which the gateway sets to the `sub` of the verified token, replacing any value the client sent (API-16). A service trusts the caller only from this header (CORE-12).
+         * @example 00000000-0000-0000-0000-00000000000a
+         */
+        readonly InternalUserId: string;
     };
     requestBodies: never;
     headers: never;
@@ -207,6 +378,11 @@ export interface operations {
                     readonly "application/json": components["schemas"]["SectionsResponse"];
                 };
             };
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 500: components["responses"]["InternalError"];
+            readonly 502: components["responses"]["BadGateway"];
+            readonly 503: components["responses"]["ServiceUnavailable"];
+            readonly 504: components["responses"]["GatewayTimeout"];
         };
     };
     readonly openSection: {
@@ -231,9 +407,18 @@ export interface operations {
                     readonly "application/json": components["schemas"]["SectionResponse"];
                 };
             };
-            readonly 400: components["responses"]["Error"];
+            readonly 400: components["responses"]["InvalidRequest"];
             /** @description Another section already has this code (`SECTION_CODE_TAKEN`) */
             readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description An infrastructure failure the caller cannot fix (`INTERNAL_ERROR`) */
+            readonly 500: {
                 headers: {
                     readonly [name: string]: unknown;
                 };
@@ -248,6 +433,10 @@ export interface operations {
             readonly query?: never;
             readonly header?: never;
             readonly path: {
+                /**
+                 * @description The ID of the section
+                 * @example 6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13
+                 */
                 readonly sectionId: components["parameters"]["SectionId"];
             };
             readonly cookie?: never;
@@ -263,18 +452,30 @@ export interface operations {
                     readonly "application/json": components["schemas"]["SectionResponse"];
                 };
             };
-            readonly 400: components["responses"]["Error"];
-            readonly 404: components["responses"]["Error"];
+            readonly 400: components["responses"]["InvalidRequest"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["SectionNotFound"];
+            readonly 500: components["responses"]["InternalError"];
+            readonly 502: components["responses"]["BadGateway"];
+            readonly 503: components["responses"]["ServiceUnavailable"];
+            readonly 504: components["responses"]["GatewayTimeout"];
         };
     };
     readonly reserveSeat: {
         readonly parameters: {
             readonly query?: never;
             readonly header: {
-                /** @description Student identity, set by the gateway */
-                readonly "X-Internal-User-Id": components["parameters"]["StudentId"];
+                /**
+                 * @description The ID of the caller, which the gateway sets to the `sub` of the verified token, replacing any value the client sent (API-16). A service trusts the caller only from this header (CORE-12).
+                 * @example 00000000-0000-0000-0000-00000000000a
+                 */
+                readonly "X-Internal-User-Id": components["parameters"]["InternalUserId"];
             };
             readonly path: {
+                /**
+                 * @description The ID of the section
+                 * @example 6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13
+                 */
                 readonly sectionId: components["parameters"]["SectionId"];
             };
             readonly cookie?: never;
@@ -299,20 +500,44 @@ export interface operations {
                     readonly "application/json": components["schemas"]["SeatHoldResponse"];
                 };
             };
-            readonly 400: components["responses"]["Error"];
-            readonly 404: components["responses"]["Error"];
-            readonly 409: components["responses"]["Error"];
+            readonly 400: components["responses"]["InvalidRequest"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 404: components["responses"]["SectionNotFound"];
+            /** @description The section has no seats left (`SECTION_FULL`) */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            readonly 500: components["responses"]["InternalError"];
+            readonly 502: components["responses"]["BadGateway"];
+            readonly 503: components["responses"]["ServiceUnavailable"];
+            readonly 504: components["responses"]["GatewayTimeout"];
         };
     };
     readonly confirmSeatHold: {
         readonly parameters: {
             readonly query?: never;
             readonly header: {
-                /** @description Student identity, set by the gateway */
-                readonly "X-Internal-User-Id": components["parameters"]["StudentId"];
+                /**
+                 * @description The ID of the caller, which the gateway sets to the `sub` of the verified token, replacing any value the client sent (API-16). A service trusts the caller only from this header (CORE-12).
+                 * @example 00000000-0000-0000-0000-00000000000a
+                 */
+                readonly "X-Internal-User-Id": components["parameters"]["InternalUserId"];
             };
             readonly path: {
+                /**
+                 * @description The ID of the section
+                 * @example 6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13
+                 */
                 readonly sectionId: components["parameters"]["SectionId"];
+                /**
+                 * @description The ID of a hold of the calling student in this section
+                 * @example b2d4e6f8-1a3c-4e5f-8a7b-9c0d1e2f3a4b
+                 */
                 readonly holdId: components["parameters"]["HoldId"];
             };
             readonly cookie?: never;
@@ -328,7 +553,8 @@ export interface operations {
                     readonly "application/json": components["schemas"]["SeatHoldResponse"];
                 };
             };
-            readonly 400: components["responses"]["Error"];
+            readonly 400: components["responses"]["InvalidRequest"];
+            readonly 401: components["responses"]["Unauthorized"];
             /** @description No such hold of the calling student in this section (`HOLD_NOT_FOUND`) */
             readonly 404: {
                 headers: {
@@ -347,14 +573,21 @@ export interface operations {
                     readonly "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            readonly 500: components["responses"]["InternalError"];
+            readonly 502: components["responses"]["BadGateway"];
+            readonly 503: components["responses"]["ServiceUnavailable"];
+            readonly 504: components["responses"]["GatewayTimeout"];
         };
     };
     readonly listStudentHolds: {
         readonly parameters: {
             readonly query?: never;
             readonly header: {
-                /** @description Student identity, set by the gateway */
-                readonly "X-Internal-User-Id": components["parameters"]["StudentId"];
+                /**
+                 * @description The ID of the caller, which the gateway sets to the `sub` of the verified token, replacing any value the client sent (API-16). A service trusts the caller only from this header (CORE-12).
+                 * @example 00000000-0000-0000-0000-00000000000a
+                 */
+                readonly "X-Internal-User-Id": components["parameters"]["InternalUserId"];
             };
             readonly path?: never;
             readonly cookie?: never;
@@ -370,7 +603,12 @@ export interface operations {
                     readonly "application/json": components["schemas"]["StudentHoldsResponse"];
                 };
             };
-            readonly 400: components["responses"]["Error"];
+            readonly 400: components["responses"]["InvalidRequest"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 500: components["responses"]["InternalError"];
+            readonly 502: components["responses"]["BadGateway"];
+            readonly 503: components["responses"]["ServiceUnavailable"];
+            readonly 504: components["responses"]["GatewayTimeout"];
         };
     };
 }
