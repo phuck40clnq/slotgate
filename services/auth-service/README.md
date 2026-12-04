@@ -9,6 +9,7 @@ Credentials stay in one service, so no other service ever sees a password. It ow
 ## API and events
 
 - The endpoints and the token are described in [authentication](../../docs/architecture/authentication.md). They have no OpenAPI contract in `contracts/openapi/`.
+- The [auth contract](../../contracts/openapi/auth/auth.openapi.yaml) describes only the student ticket endpoint of ADR-0012, which is not built yet.
 - Events, defined in `contracts/avro/auth/events/`:
 
 | Event | Topic | Published when |

@@ -1,4 +1,15 @@
 components:
+  securitySchemes:
+    schoolSystem:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: >
+        The API key of a school's server: `sg_sandbox_` or `sg_live_`, then 43 base64url characters, as in
+        `sg_sandbox_q3Vb0fJ9xKcT2mWnR8sYp4LdA6hEuZ1oGiN5tC7vB-w`. The platform creates it and shows it once. The
+        gateway forwards this header untouched, and `auth-service` checks it (ADR-0012). A school's server never sends
+        the key in `Authorization`, because the gateway reads every `Bearer` value there as a token and answers `401`.
+
   parameters:
     InternalUserId:
       name: X-Internal-User-Id

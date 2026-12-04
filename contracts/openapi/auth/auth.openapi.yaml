@@ -1,0 +1,136 @@
+openapi: 3.0.3
+info:
+  title: Auth API
+  version: 1.0.0
+  description: >
+    Tickets for the students of a school, asked for by the school's server. The gateway exposes it at `/api/auth`
+    instead of `/api/v1/auth` and asks for no token, so every operation also lists the errors that the gateway
+    answers itself. Only the operations below are described yet.
+
+paths:
+  /api/v1/auth/student-tickets:
+    post:
+      operationId: createStudentTicket
+      summary: Issue a short-lived ticket for one student of the calling school
+      description: >
+        A school's server calls it after the student signs in at the school, and hands the ticket to the student's
+        browser, which sends it to the gateway as a bearer token (ADR-0012). Each call issues a new ticket with a new
+        `jti`; a repeated, retried or concurrent call only issues more tickets and changes nothing else, so a caller
+        may retry after a lost response. Deviation from CORE-11: neither the API key nor the ticket names a school
+        yet. The tenant decision adds a school to the ticket as a new claim, an addition under API-22.
+      security:
+        - schoolSystem: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateStudentTicketRequest"
+      responses:
+        "201":
+          description: Ticket issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentTicketResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+components:
+  securitySchemes:
+    schoolSystem:
+      $ref: "./../headers/headers.openapi.yaml#/components/securitySchemes/schoolSystem"
+
+  responses:
+    InvalidRequest:
+      description: >
+        The request breaks this contract, such as a missing body or a malformed student ID (`INVALID_REQUEST`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    Unauthorized:
+      description: >
+        The API key is missing, wrong or revoked, with one answer for all three (`API_KEY_INVALID`); or the request
+        also carried an `Authorization` header that the gateway could not verify as a token (`GATEWAY_401`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    InternalError:
+      description: >
+        An infrastructure failure the caller cannot fix, in this service (`INTERNAL_ERROR`) or in the gateway
+        (`GATEWAY_500`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    BadGateway:
+      description: The gateway could not connect to this service (`GATEWAY_502`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    ServiceUnavailable:
+      description: The gateway knows no instance of this service; the caller may retry later (`GATEWAY_503`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    GatewayTimeout:
+      description: The connection to this service, or its answer, timed out at the gateway (`GATEWAY_504`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+  schemas:
+    CreateStudentTicketRequest:
+      type: object
+      required:
+        - studentId
+      properties:
+        studentId:
+          type: string
+          format: uuid
+          description: >
+            The ID of the student, chosen by the school and never the school's own student code. A school without
+            UUIDs derives a UUIDv5 from its student code, so the same student always gets the same ID.
+          example: "7f1c2a4e-3b5d-4e6f-8a9b-0c1d2e3f4a5b"
+
+    StudentTicketResponse:
+      type: object
+      required:
+        - ticket
+        - expiresAt
+      properties:
+        ticket:
+          type: string
+          pattern: '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'
+          description: >
+            A JWT signed with RS256 by `auth-service`, which the gateway verifies against the JWKS. Its claims are
+            `iss`, `sub` set to `studentId`, `aud` set to `gateway`, `iat`, `exp` and `jti`.
+          example: "eyJhbGciOiJSUzI1NiIsImtpZCI6ImF1dGgta2V5LTEifQ.\
+            eyJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjgwODIvb2F1dGgyL2p3a3MiLCJzdWIiOiI3ZjFjMmE0ZS0zYjVkLTRlNmYtOGE5Yi0wYzFk\
+            MmUzZjRhNWIiLCJhdWQiOiJnYXRld2F5IiwiaWF0IjoxNzk2MzcxMjAwLCJleHAiOjE3OTYzNzIxMDAsImp0aSI6IjNjOWUxZjJhLTVi\
+            N2QtNGM4ZS05ZjBhLTFiMmMzZDRlNWY2MCJ9.ZXhhbXBsZS1zaWduYXR1cmUtbm90LXZhbGlk"
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the ticket expires, in UTC; the same instant as its `exp` claim, 15 minutes after issue
+          example: "2026-12-04T08:15:00Z"
