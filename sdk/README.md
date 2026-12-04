@@ -4,7 +4,7 @@ The TypeScript software development kit (SDK) that a school's pages use to call 
 
 ## Why it exists
 
-ADR-0009 proposes that each school builds its own pages and calls the gateway from the browser with a ticket for one student. The contracts describe the paths behind the gateway and the identity header the gateway sets, so a client generated from them would call the wrong paths. The SDK holds the calls a browser makes, typed from the schemas of the contracts.
+ADR-0009 decides that each school builds its own pages and calls the gateway from the browser with a ticket for one student. The contracts describe the paths behind the gateway and the identity header the gateway sets, so a client generated from them would call the wrong paths. The SDK holds the calls a browser makes, typed from the schemas of the contracts.
 
 ## API and events
 
