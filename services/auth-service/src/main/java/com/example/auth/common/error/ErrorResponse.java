@@ -26,6 +26,14 @@ public record ErrorResponse(
         );
     }
 
+    public static ErrorResponse resourceNotFound() {
+        return new ErrorResponse(
+            "RESOURCE_NOT_FOUND",
+            "No operation serves this path",
+            MDC.get("traceId")
+        );
+    }
+
     public static ErrorResponse internal() {
         return new ErrorResponse(
             "INTERNAL_ERROR_BODY",

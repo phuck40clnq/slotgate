@@ -52,6 +52,7 @@ This needs no Docker and no running database: the integration tests start their 
 - `MigrationIT`: the service applies every migration at start-up
 - `AuthUserPersistenceAdapterIT`: a user is found by email, and a second user with the same email is rejected
 - `DatabaseCredentialsIT`: `dev` and `prod` take the database and its credentials from the environment only
+- `SecurityConfigIT`: over HTTP, register, login, `GET /oauth2/jwks` and `GET /actuator/health` pass the security chain, every other path and method gets `404` `RESOURCE_NOT_FOUND` with its request ID, and no default user exists
 
 ## Details
 
