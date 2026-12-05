@@ -1,4 +1,4 @@
-import type { RequestOptions, SectionList, SlotGateClient } from '@slotgate/sdk';
+import type { RequestOptions, SeatHold, SectionList, SlotGateClient, StudentHoldList } from '@slotgate/sdk';
 
 type Answer = { readonly sections: SectionList } | { readonly error: Error } | 'pending';
 
@@ -27,5 +27,18 @@ export class FakeSlotGateClient implements SlotGateClient {
       return new Promise(() => {});
     }
     return 'error' in answer ? Promise.reject(answer.error) : Promise.resolve(answer.sections);
+  }
+
+  // No page holds a seat yet, so these calls have no answer to give.
+  reserveSeat(_sectionId: string, _options?: RequestOptions): Promise<SeatHold> {
+    return Promise.reject(new Error('The fake client has no answer left'));
+  }
+
+  listStudentHolds(_options?: RequestOptions): Promise<StudentHoldList> {
+    return Promise.reject(new Error('The fake client has no answer left'));
+  }
+
+  serverNow(): Date {
+    return new Date('2026-11-27T10:00:00.000Z');
   }
 }

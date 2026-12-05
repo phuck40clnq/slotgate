@@ -11,10 +11,11 @@ export interface RecordedRequest {
 /** How the body ends: in full, cut by a closed connection, or never. */
 export type BodyEnding = 'complete' | 'connection-cut' | 'stalled';
 
-/** The one response the fake gateway gives to every request. */
+/** A response the fake gateway gives, with no header beyond those it lists, not even `Date`. */
 export interface CannedResponse {
   readonly status: number;
   readonly contentType: string;
+  readonly headers: Readonly<Record<string, string>>;
   readonly body: string;
   readonly ending: BodyEnding;
 }
@@ -28,15 +29,21 @@ export interface FakeGateway {
   close(): Promise<void>;
 }
 
-export async function startFakeGateway(response: CannedResponse): Promise<FakeGateway> {
+/** Answers the requests in turn with the given responses, and every later request with the last one. */
+export async function startFakeGateway(first: CannedResponse, ...later: CannedResponse[]): Promise<FakeGateway> {
+  const responses = [first, ...later];
   const requests: RecordedRequest[] = [];
   let markPartBodySent = () => {};
   const partBodySent = new Promise<void>((resolve) => {
     markPartBodySent = resolve;
   });
   const server = createServer((request, reply) => {
+    const response = responses[Math.min(requests.length, responses.length - 1)] ?? first;
     requests.push({ method: request.method, path: request.url, headers: request.headers });
+    // Node adds `Date` by default; a test that needs it sets it, so that the SDK clock sees only chosen times.
+    reply.sendDate = false;
     reply.writeHead(response.status, {
+      ...response.headers,
       'Content-Type': response.contentType,
       'Content-Length': Buffer.byteLength(response.body),
     });
@@ -48,11 +55,15 @@ export async function startFakeGateway(response: CannedResponse): Promise<FakeGa
 }
 
 export function json(status: number, body: unknown): CannedResponse {
-  return { status, contentType: 'application/json', body: JSON.stringify(body), ending: 'complete' };
+  return { status, contentType: 'application/json', headers: {}, body: JSON.stringify(body), ending: 'complete' };
 }
 
 export function text(status: number, body: string): CannedResponse {
-  return { status, contentType: 'text/html', body, ending: 'complete' };
+  return { status, contentType: 'text/html', headers: {}, body, ending: 'complete' };
+}
+
+export function withHeader(name: string, value: string, response: CannedResponse): CannedResponse {
+  return { ...response, headers: { ...response.headers, [name]: value } };
 }
 
 export function endingWith(ending: BodyEnding, response: CannedResponse): CannedResponse {
