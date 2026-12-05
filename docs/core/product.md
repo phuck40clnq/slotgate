@@ -55,7 +55,7 @@ Code writes each name in the casing of its language or format: `SeatHold`, `seat
 | Waiting room | `waitingRoom` | The queue students join when a round opens |
 | Waitlist | `waitlist` | The ordered students waiting for a seat in a full section |
 | School system | `schoolSystem` | The tenant's academic system: it answers eligibility checks and receives results |
-| Ticket | `studentTicket` | A short-lived token the school system requests for one student |
+| Student ticket | `studentTicket` | A short-lived token the school system requests for one student |
 | Hot path | | The work while a round is open: admitting, holding, confirming |
 | Cold path | | The work before a round opens: configuration and eligibility |
 
