@@ -10,7 +10,15 @@ import {
   text,
   withHeader,
 } from './testing/fake-gateway.ts';
-import { anErrorBody, aSeatHold, aSectionList, aStudentHoldList, sectionId } from './testing/fixtures.ts';
+import {
+  aConfirmedSeatHold,
+  anErrorBody,
+  aSeatHold,
+  aSectionList,
+  aStudentHoldList,
+  holdId,
+  sectionId,
+} from './testing/fixtures.ts';
 
 const getTicket = async () => 'ticket-1';
 
@@ -188,6 +196,55 @@ describe('reserveSeat', () => {
     const holding = client.reserveSeat(sectionId);
 
     await expect(holding).rejects.toMatchObject({ status: 409, code: 'SECTION_FULL' });
+  });
+});
+
+describe('confirmSeatHold', () => {
+  it('returns the confirmed hold that the gateway answers', async () => {
+    const gateway = await gatewayAnswering(json(200, aConfirmedSeatHold()));
+    const client = createSlotGateClient({ baseUrl: gateway.baseUrl, getTicket });
+
+    const hold = await client.confirmSeatHold(sectionId, holdId);
+
+    expect(hold).toEqual(aConfirmedSeatHold());
+  });
+
+  it('posts the ticket to the confirmation of the hold', async () => {
+    const gateway = await gatewayAnswering(json(200, aConfirmedSeatHold()));
+    const client = createSlotGateClient({ baseUrl: gateway.baseUrl, getTicket });
+
+    await client.confirmSeatHold(sectionId, holdId);
+
+    expect(gateway.requests).toMatchObject([
+      {
+        method: 'POST',
+        path: `/api/seat-inventory/sections/${sectionId}/holds/${holdId}/confirmation`,
+        headers: { authorization: 'Bearer ticket-1' },
+      },
+    ]);
+  });
+
+  it('keeps each ID inside its own path segment', async () => {
+    const gateway = await gatewayAnswering(json(200, aConfirmedSeatHold()));
+    const client = createSlotGateClient({ baseUrl: gateway.baseUrl, getTicket });
+
+    await client.confirmSeatHold('../sections', '../holds');
+
+    expect(gateway.requests).toMatchObject([
+      { path: '/api/seat-inventory/sections/..%2Fsections/holds/..%2Fholds/confirmation' },
+    ]);
+  });
+
+  it.each([
+    [404, 'HOLD_NOT_FOUND'],
+    [409, 'HOLD_EXPIRED'],
+  ])('rejects with the status %i and the code %s of a hold that cannot be confirmed', async (status, code) => {
+    const gateway = await gatewayAnswering(json(status, anErrorBody(code)));
+    const client = createSlotGateClient({ baseUrl: gateway.baseUrl, getTicket });
+
+    const confirming = client.confirmSeatHold(sectionId, holdId);
+
+    await expect(confirming).rejects.toMatchObject({ status, code });
   });
 });
 
