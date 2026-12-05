@@ -43,11 +43,6 @@ spring:
 logging:
   level:
     root: INFO
-    '[org.springframework.cloud.gateway]': DEBUG
-    '[org.springframework.security]': DEBUG
-    '[org.springframework]': INFO
-    '[reactor.netty]': INFO # Turn off of Reactor Netty log (Spring WebFlux)
-    '[com.example]': DEBUG
 
 # Gateway config
 gateway:
