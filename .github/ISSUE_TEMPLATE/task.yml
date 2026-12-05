@@ -28,11 +28,13 @@ body:
         - gateway
         - auth
         - user
+        - seat-inventory
         - contracts
         - platform
         - infra
         - ci
-        - frontend
+        - sdk
+        - examples
         - docs
         - repository-wide
     validations:

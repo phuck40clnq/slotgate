@@ -37,6 +37,6 @@ When copying it, as the [guide](../../docs/guides/add-a-service.md) shows, repla
 | `artifactId` and `name` in `pom.xml` | `sample-service` | `<name>-service` |
 | Base package | `com.example.sample` | `com.example.<name>` |
 | Application class | `SampleServiceApplication` | `<Name>ServiceApplication` |
-| `SERVICE_NAME` default in `application.yml` | `sample-service` | `<name>-service` |
-| `PORT` default in `application.yml` | `8999` | The next free port |
+| `SERVICE_NAME` default in `application.yml` and value in `.env.example` | `sample-service` | `<name>-service` |
+| `PORT` default in `application.yml` and value in `.env.example` | `8999` | The next free port |
 | This README | The template description | The README of the service, following DOC-59 |

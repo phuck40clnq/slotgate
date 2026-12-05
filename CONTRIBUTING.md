@@ -24,7 +24,7 @@ How a change travels from a problem to `main`, for everyone who changes the repo
 | Group | Labels |
 |---|---|
 | Type | `feature`, `bug`, `debt`, `docs`, `chore` |
-| Area | `gateway`, `auth`, `user`, `contracts`, `platform`, `infra`, `ci`, `frontend` |
+| Area | `gateway`, `auth`, `user`, `seat-inventory`, `contracts`, `platform`, `infra`, `ci`, `sdk`, `examples` |
 | Phase | `phase-1` to `phase-4`, the phases of the [product requirements](docs/prd-2026-10-17.pdf) |
 
 ## Branches
