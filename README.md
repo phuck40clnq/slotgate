@@ -19,7 +19,9 @@ The repository of Slot Gate, a course registration platform shared by many schoo
 | [`test-service`](services/test-service/README.md) | 6868 | Sandbox for routing, contract and event experiments |
 | [`contracts/`](contracts/README.md) | | OpenAPI and Avro contracts between services and clients |
 | [`platform/java/`](platform/java/README.md) | | Shared build baseline of Java services |
+| [`platform/typescript/`](platform/typescript/README.md) | | Shared compiler configuration of TypeScript packages |
 | [`templates/spring-boot-service/`](templates/spring-boot-service/README.md) | | Template every Java service is copied from |
+| [`sdk/`](sdk/README.md) | | TypeScript software development kit (SDK) that a school's pages use to call Slot Gate |
 | [`infrastructure/postgres/`](infrastructure/postgres/README.md) | 5432 | One PostgreSQL database and role per service |
 | [`infrastructure/kafka/`](infrastructure/kafka/README.md) | 9092, 8081, 2181 | Kafka, Schema Registry and ZooKeeper |
 | [`infrastructure/load-tests/`](infrastructure/load-tests/README.md) | | k6 scripts that measure the services under load |
@@ -28,7 +30,7 @@ How the components work together is in the [architecture overview](docs/architec
 
 ## Getting started
 
-Requirements: Java 21, Maven 3.9 or later, and PostgreSQL 14 or later on `localhost:5432`. Docker with Compose is needed only to run Kafka.
+Requirements: Java 21, Maven 3.9 or later, and PostgreSQL 14 or later on `localhost:5432`. Node 24.15 or later and pnpm 11 build the TypeScript packages, and Docker with Compose is needed only to run Kafka.
 
 1. Install the shared build files, which services inherit and no repository publishes:
 
@@ -64,6 +66,13 @@ Requirements: Java 21, Maven 3.9 or later, and PostgreSQL 14 or later on `localh
 
    ```bash
    docker compose -f infrastructure/kafka/docker-compose.yml up -d
+   ```
+
+6. Install, build and check the TypeScript packages:
+
+   ```bash
+   pnpm install
+   pnpm run verify
    ```
 
 ## Documentation

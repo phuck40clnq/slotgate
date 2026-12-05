@@ -1,0 +1,6 @@
+# The contracts whose schemas the SDK takes its types from (TS-15); `pnpm run generate` writes one file per entry.
+apis:
+  seat-inventory:
+    root: ../contracts/openapi/seat-inventory/seat-inventory.openapi.yaml
+    x-openapi-ts:
+      output: src/generated/seat-inventory.ts
