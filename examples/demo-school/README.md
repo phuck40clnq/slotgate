@@ -71,7 +71,8 @@ Page tests render in `jsdom` with Testing Library and replace the SDK with a han
 
 | Path | Holds |
 |---|---|
-| `web/src/pages/sections/` | The list of sections at `/`, with seats left and capacity |
+| `web/src/pages/sections/` | The list of sections at `/`, with seats left and capacity, where a student holds a seat |
+| `web/src/pages/holds/` | The held seat at `/holds/{holdId}`, found among the current holds of the student, counting down to its expiry by the clock of Slot Gate |
 | `web/src/app/sign-in.tsx` | The sign-in form and the session of the student, read from the server of the demo school |
 | `web/src/app/ticket.ts` | The `getTicket` of the SDK, which keeps the ticket in the query cache until 30 seconds before it expires |
 | `web/src/app/credit.ts` | The source credit that the footer of every page shows in Vietnamese |

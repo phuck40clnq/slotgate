@@ -1,44 +1,80 @@
 import type { RequestOptions, SeatHold, SectionList, SlotGateClient, StudentHoldList } from '@slotgate/sdk';
 
-type Answer = { readonly sections: SectionList } | { readonly error: Error } | 'pending';
+type Answer<T> = { readonly value: T } | { readonly error: Error } | 'pending';
 
-/** An SDK client written by hand for page tests: each call takes the next queued answer. */
+/** An SDK client written by hand for page tests: each call takes the next answer queued for it. */
 export class FakeSlotGateClient implements SlotGateClient {
-  readonly #answers: Answer[] = [];
+  readonly reservedSections: string[] = [];
+  readonly #sectionAnswers: Answer<SectionList>[] = [];
+  readonly #holdAnswers: Answer<SeatHold>[] = [];
+  readonly #studentHoldAnswers: Answer<StudentHoldList>[] = [];
+  #serverTime = Date.parse('2026-11-27T10:00:00.000Z');
 
   listsSections(sections: SectionList): void {
-    this.#answers.push({ sections });
+    this.#sectionAnswers.push({ value: sections });
   }
 
   failsWith(error: Error): void {
-    this.#answers.push({ error });
+    this.#sectionAnswers.push({ error });
   }
 
   staysPending(): void {
-    this.#answers.push('pending');
+    this.#sectionAnswers.push('pending');
+  }
+
+  holdsSeat(hold: SeatHold): void {
+    this.#holdAnswers.push({ value: hold });
+  }
+
+  failsToHoldWith(error: Error): void {
+    this.#holdAnswers.push({ error });
+  }
+
+  holdStaysPending(): void {
+    this.#holdAnswers.push('pending');
+  }
+
+  listsStudentHolds(holds: StudentHoldList): void {
+    this.#studentHoldAnswers.push({ value: holds });
+  }
+
+  failsToListHoldsWith(error: Error): void {
+    this.#studentHoldAnswers.push({ error });
+  }
+
+  studentHoldsStayPending(): void {
+    this.#studentHoldAnswers.push('pending');
+  }
+
+  /** Sets the time that `serverNow` returns, as the `Date` header of an answer would. */
+  setServerTime(time: string): void {
+    this.#serverTime = Date.parse(time);
   }
 
   listSections(_options?: RequestOptions): Promise<SectionList> {
-    const answer = this.#answers.shift();
-    if (answer === undefined) {
-      return Promise.reject(new Error('The fake client has no answer left'));
-    }
-    if (answer === 'pending') {
-      return new Promise(() => {});
-    }
-    return 'error' in answer ? Promise.reject(answer.error) : Promise.resolve(answer.sections);
+    return settle(this.#sectionAnswers.shift());
   }
 
-  // No page holds a seat yet, so these calls have no answer to give.
-  reserveSeat(_sectionId: string, _options?: RequestOptions): Promise<SeatHold> {
-    return Promise.reject(new Error('The fake client has no answer left'));
+  reserveSeat(sectionId: string, _options?: RequestOptions): Promise<SeatHold> {
+    this.reservedSections.push(sectionId);
+    return settle(this.#holdAnswers.shift());
   }
 
   listStudentHolds(_options?: RequestOptions): Promise<StudentHoldList> {
-    return Promise.reject(new Error('The fake client has no answer left'));
+    return settle(this.#studentHoldAnswers.shift());
   }
 
   serverNow(): Date {
-    return new Date('2026-11-27T10:00:00.000Z');
+    return new Date(this.#serverTime);
   }
+}
+
+function settle<T>(answer: Answer<T> | undefined): Promise<T> {
+  if (answer === undefined) {
+    return Promise.reject(new Error('The fake client has no answer left'));
+  }
+  if (answer === 'pending') {
+    return new Promise(() => {});
+  }
+  return 'error' in answer ? Promise.reject(answer.error) : Promise.resolve(answer.value);
 }
