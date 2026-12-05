@@ -17,6 +17,8 @@ The contract is [`test.openapi.yaml`](../../contracts/openapi/test/test.openapi.
 | `GET /api/v1/test/errors/not-found` | Answers a missing resource, for the same check |
 | `GET /api/v1/test/errors/internal` | Fails with an exception that no rule expects, to see the answer and the log line with its stack trace |
 
+Health and metrics are at `/actuator/health` and `/actuator/metrics`.
+
 ## Configuration
 
 | Variable | Meaning |
@@ -39,4 +41,4 @@ cd services/test-service
 ./mvnw verify
 ```
 
-The integration tests call the service over HTTP on a random port: the caller header, every simulated error, and the request ID.
+The integration tests call the service over HTTP on a random port: the caller header, every simulated error, the request ID, and health and metrics.
