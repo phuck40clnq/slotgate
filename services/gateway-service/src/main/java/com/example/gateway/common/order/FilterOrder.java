@@ -1,5 +1,6 @@
 package com.example.gateway.common.order;
 
+import org.springframework.core.Ordered;
 import org.springframework.security.config.web.server.SecurityWebFiltersOrder;
 
 /**
@@ -24,7 +25,13 @@ import org.springframework.security.config.web.server.SecurityWebFiltersOrder;
  */
 public enum FilterOrder {
 
-    /** 
+    /**
+     * Gives every request its request ID before Spring Security runs,
+     * so the errors that security writes carry it too.
+     */
+    REQUEST_ID(Ordered.HIGHEST_PRECEDENCE),
+
+    /**
      * Progagates authenticated identity information
      * after Spring Security authentication has completed.
      */
