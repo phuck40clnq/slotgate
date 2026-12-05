@@ -1,0 +1,87 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1d2733;
+  background: #f5f7fa;
+}
+
+body {
+  margin: 0;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.page-header {
+  display: flex;
+  gap: 2rem;
+  align-items: center;
+  padding: 0.75rem 1.5rem;
+  color: #ffffff;
+  background: #1f4e8c;
+}
+
+.page-header a {
+  color: inherit;
+}
+
+.school-name {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.page-main {
+  flex: 1;
+  width: 100%;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+  box-sizing: border-box;
+}
+
+.page-footer {
+  padding: 0.75rem 1.5rem;
+  font-size: 0.875rem;
+  color: #4a5868;
+  background: #e4e9ef;
+}
+
+.section-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #ffffff;
+}
+
+.section-table caption {
+  padding-bottom: 0.5rem;
+  text-align: left;
+  color: #4a5868;
+}
+
+.section-table th,
+.section-table td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid #d5dce4;
+  text-align: left;
+}
+
+.load-failure,
+.dev-ticket {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 32rem;
+}
+
+.dev-ticket label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+button {
+  align-self: flex-start;
+  padding: 0.4rem 1rem;
+}
