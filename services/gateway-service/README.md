@@ -50,7 +50,7 @@ cd services/gateway-service
 
 The integration tests start the gateway on a random port, with stand-ins for `auth-service` and the services it routes to, so no other service needs to run:
 
-- `SecurityConfigIT`: `GET /actuator/health` answers without a token, and `POST /api/seat-inventory/sections` gets `403` with a token and `401` without one, while `GET` on the same path still reaches the service
+- `SecurityConfigIT`: `GET /actuator/health` answers without a token, and `POST /api/seat-inventory/sections` gets `403` with a token and `401` without one, while `GET` on the same path still reaches the service; a path outside the routes, such as `/public/anything`, gets `401` without a token
 - `IdentityPropagationFilterIT`: a service receives the token subject in `X-Internal-User-Id`, never a value the client sent
 - `RequestIdFilterIT`: the service and the client receive the request ID, and a token error and an unreachable service name it as `traceId`
 - `CorsConfigIT`: a preflight passes from an origin in `CORS_ALLOWED_ORIGINS` and gets `403` from any other, and a forwarded response exposes the `Date` of the service

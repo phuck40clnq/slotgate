@@ -81,6 +81,15 @@ class SecurityConfigIT {
         assertThat(response.getBody().code()).isEqualTo("GATEWAY_401");
     }
 
+    // No route serves /public/**, so it is no exception to the token check.
+    @Test
+    void asksForTokenOnPublicPath() {
+        ResponseEntity<ErrorResponse> response = rest.getForEntity("/public/anything", ErrorResponse.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(response.getBody().code()).isEqualTo("GATEWAY_401");
+    }
+
     @Test
     void forwardsSectionListToSeatInventory() {
         HttpHeaders headers = new HttpHeaders();

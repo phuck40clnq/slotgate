@@ -37,16 +37,6 @@ public enum FilterOrder {
      */
     IDENTITY_PROPAGATION(
         SecurityWebFiltersOrder.AUTHENTICATION.getOrder() + 10
-    ),
-    
-    RATE_LIMIT(10),
-
-    /**
-     * Final logging filter executed at
-     * the end of the filter chain.
-     */
-    LOGGING(
-        SecurityWebFiltersOrder.LAST.getOrder()
     );
 
     private final int value;

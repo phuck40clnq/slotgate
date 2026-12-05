@@ -25,12 +25,10 @@ spring:
           filters:
             - RewritePath=/api/seat-inventory/(?<segment>.*), /api/v1/seat-inventory/${segment}
 
-        # TODO: THIS IS FOR DEV AND TEST
         - id: test-service
           uri: lb://test-service
           predicates:
             - Path=/api/test/**
-          # Should not write like this :v
           filters:
             - RewritePath=/api/test/(?<segment>.*), /api/v1/test/${segment}
 
@@ -38,7 +36,6 @@ spring:
     oauth2:
       resourceserver:
         jwt:
-          # issuer-uri: ${OAUTH2_ISSUER_URI}
           jwk-set-uri: ${OAUTH_JWK_SET_URI}
           audiences: 
             - gateway
@@ -59,5 +56,4 @@ gateway:
   identity:
     skip:
       - /api/*/auth/**
-      - /public/**
       - /api/*/test/**
