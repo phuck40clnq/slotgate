@@ -3,9 +3,9 @@ info:
   title: Auth API
   version: 1.0.0
   description: >
-    Tickets for the students of a school, asked for by the school's server. The gateway exposes it at `/api/auth`
-    instead of `/api/v1/auth` and asks for no token, so every operation also lists the errors that the gateway
-    answers itself. Only the operations below are described yet.
+    Tickets for the students of a school, issued to the school's server and renewed by the student's browser. The
+    gateway exposes it at `/api/auth` instead of `/api/v1/auth` and asks for no token, so every operation also lists
+    the errors that the gateway answers itself. Only the operations below are described yet.
 
 paths:
   /api/v1/auth/student-tickets:
@@ -27,8 +27,8 @@ paths:
             schema:
               $ref: "#/components/schemas/CreateStudentTicketRequest"
       responses:
-        "201":
-          description: Ticket issued
+        "200":
+          description: Ticket issued; it is not stored, so there is nothing to read again
           content:
             application/json:
               schema:
@@ -46,10 +46,51 @@ paths:
         "504":
           $ref: "#/components/responses/GatewayTimeout"
 
+  /api/v1/auth/student-ticket-renewals:
+    post:
+      operationId: renewStudentTicket
+      summary: Renew the calling student's ticket before it expires
+      description: >
+        The SDK in the student's browser calls it when about 5 minutes of its ticket are left, with jitter and
+        backoff, so renewals never reach the school's server (ADR-0012). The new ticket copies `sub`, `azp` and
+        `auth_time`, gets a new `jti`, and expires 15 minutes later, but never later than 2 hours after `auth_time`.
+        A repeated, retried or concurrent call only issues more tickets and changes nothing else; the old ticket
+        stays valid until its own `exp`. Deviation from CORE-11, as for `createStudentTicket`: the ticket names no
+        school yet.
+      security:
+        - studentTicket: []
+      responses:
+        "200":
+          description: Ticket renewed; it is not stored, so there is nothing to read again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentTicketResponse"
+        "401":
+          $ref: "#/components/responses/RenewalUnauthorized"
+        "403":
+          $ref: "#/components/responses/RenewalForbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
 components:
   securitySchemes:
     schoolSystem:
       $ref: "./../headers/headers.openapi.yaml#/components/securitySchemes/schoolSystem"
+    studentTicket:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        A student ticket that has not expired, sent by the student's browser. The gateway asks for no token on this
+        route but answers `401` to a `Bearer` value it cannot verify; `auth-service` then checks the ticket itself,
+        as it checks a password, so CORE-12 holds (ADR-0012).
 
   responses:
     InvalidRequest:
@@ -62,8 +103,28 @@ components:
 
     Unauthorized:
       description: >
-        The API key is missing, wrong or revoked, with one answer for all three (`API_KEY_INVALID`); or the request
-        also carried an `Authorization` header that the gateway could not verify as a token (`GATEWAY_401`)
+        The API key is missing or wrong (`API_KEY_INVALID`), or was revoked (`API_KEY_REVOKED`); or the request also
+        carried an `Authorization` header that the gateway could not verify as a token (`GATEWAY_401`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    RenewalUnauthorized:
+      description: >
+        The gateway could not verify the `Bearer` value, or it has expired (`GATEWAY_401`); the ticket is missing or
+        fails the checks of `auth-service` (`STUDENT_TICKET_INVALID`); 2 hours have passed since its `auth_time`
+        (`RENEWAL_LIMIT_REACHED`); or the API key in its `azp` was revoked (`API_KEY_REVOKED`). Each case needs a new
+        ticket from the school's server.
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    RenewalForbidden:
+      description: >
+        The token is valid but is not a student ticket, such as a token from `/login` whose `scope` does not hold
+        `student` (`STUDENT_TICKET_REQUIRED`)
       content:
         application/json:
           schema:
@@ -86,7 +147,9 @@ components:
             $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
 
     ServiceUnavailable:
-      description: The gateway knows no instance of this service; the caller may retry later (`GATEWAY_503`)
+      description: >
+        The gateway knows no instance of this service (`GATEWAY_503`), or a dependency of this service, such as its
+        database, is unavailable (`SERVICE_UNAVAILABLE`); the caller may retry later
       content:
         application/json:
           schema:
@@ -110,7 +173,8 @@ components:
           format: uuid
           description: >
             The ID of the student, chosen by the school and never the school's own student code. A school without
-            UUIDs derives a UUIDv5 from its student code, so the same student always gets the same ID.
+            UUIDs derives a UUIDv5 from its student code under a random namespace of its own that it keeps secret, so
+            the same student always gets the same ID and nobody can map an ID back to a code.
           example: "7f1c2a4e-3b5d-4e6f-8a9b-0c1d2e3f4a5b"
 
     StudentTicketResponse:
@@ -124,13 +188,18 @@ components:
           pattern: '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'
           description: >
             A JWT signed with RS256 by `auth-service`, which the gateway verifies against the JWKS. Its claims are
-            `iss`, `sub` set to `studentId`, `aud` set to `gateway`, `iat`, `exp` and `jti`.
+            `iss`, `sub` set to `studentId`, `aud` set to `gateway`, `scope` set to `student`, `azp` set to the ID of
+            the API key that asked for the first ticket, `auth_time` set to when that ticket was issued, `iat`, `exp`
+            and `jti`. The gateway accepts only a ticket whose `scope` holds `student` on an operation for students.
           example: "eyJhbGciOiJSUzI1NiIsImtpZCI6ImF1dGgta2V5LTEifQ.\
             eyJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjgwODIvb2F1dGgyL2p3a3MiLCJzdWIiOiI3ZjFjMmE0ZS0zYjVkLTRlNmYtOGE5Yi0wYzFk\
-            MmUzZjRhNWIiLCJhdWQiOiJnYXRld2F5IiwiaWF0IjoxNzk2MzcxMjAwLCJleHAiOjE3OTYzNzIxMDAsImp0aSI6IjNjOWUxZjJhLTVi\
-            N2QtNGM4ZS05ZjBhLTFiMmMzZDRlNWY2MCJ9.ZXhhbXBsZS1zaWduYXR1cmUtbm90LXZhbGlk"
+            MmUzZjRhNWIiLCJhdWQiOiJnYXRld2F5Iiwic2NvcGUiOiJzdHVkZW50IiwiYXpwIjoiNWQzZThmMWEtMmI0Yy00ZDZlLTlmMGEtN2I4\
+            YzlkMGUxZjJhIiwiYXV0aF90aW1lIjoxNzk2MzcxMjAwLCJpYXQiOjE3OTYzNzEyMDAsImV4cCI6MTc5NjM3MjEwMCwianRpIjoiM2M5\
+            ZTFmMmEtNWI3ZC00YzhlLTlmMGEtMWIyYzNkNGU1ZjYwIn0.ZXhhbXBsZS1zaWduYXR1cmUtbm90LXZhbGlk"
         expiresAt:
           type: string
           format: date-time
-          description: When the ticket expires, in UTC; the same instant as its `exp` claim, 15 minutes after issue
+          description: >
+            When the ticket expires, in UTC; the same instant as its `exp` claim, 15 minutes after issue, and for a
+            renewed ticket never later than 2 hours after its `auth_time`
           example: "2026-12-04T08:15:00Z"
