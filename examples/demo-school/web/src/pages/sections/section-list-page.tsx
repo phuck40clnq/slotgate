@@ -1,6 +1,7 @@
 import { type Section, SlotGateApiError, SlotGateTransportError } from '@slotgate/sdk';
 import { useQuery } from '@tanstack/react-query';
-import { useDevTicket } from '../../app/dev-ticket.tsx';
+import { SchoolServerError } from '../../app/school-server.ts';
+import { useSignOut } from '../../app/sign-in.tsx';
 import { useSlotGate } from '../../app/slot-gate.tsx';
 
 /** Every open section with its seats left, as the student sees it before holding one. */
@@ -65,14 +66,14 @@ type Failure =
   | { readonly kind: 'retryable'; readonly message: string };
 
 function LoadFailure({ error, onRetry }: { readonly error: Error; readonly onRetry: () => void }) {
-  const { forget } = useDevTicket();
+  const signOut = useSignOut();
   const failure = describeFailure(error);
   return (
     <div role="alert" className="load-failure">
       <p>{failure.message}</p>
       {failure.kind === 'ticket-rejected' ? (
-        <button type="button" onClick={forget}>
-          Nhập vé khác
+        <button type="button" onClick={signOut}>
+          Đăng nhập lại
         </button>
       ) : (
         <button type="button" onClick={onRetry}>
@@ -84,6 +85,11 @@ function LoadFailure({ error, onRetry }: { readonly error: Error; readonly onRet
 }
 
 function describeFailure(error: Error): Failure {
+  if (error instanceof SchoolServerError) {
+    return error.status === 401
+      ? { kind: 'ticket-rejected', message: 'Phiên đăng nhập đã hết hạn.' }
+      : { kind: 'retryable', message: `Trường Demo chưa cấp được vé Slot Gate cho bạn (mã lỗi ${error.code}).` };
+  }
   if (error instanceof SlotGateApiError && error.status === 401) {
     return { kind: 'ticket-rejected', message: 'Vé không hợp lệ hoặc đã hết hạn.' };
   }

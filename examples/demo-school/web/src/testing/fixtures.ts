@@ -1,5 +1,4 @@
 import type { ErrorResponse, Section, SectionList } from '@slotgate/sdk';
-import type { DevTicketStore } from '../app/dev-ticket.tsx';
 
 export function aSection(overrides: Partial<Section> = {}): Section {
   return {
@@ -18,17 +17,4 @@ export function sectionList(...sections: Section[]): SectionList {
 
 export function anErrorBody(code: string): ErrorResponse {
   return { code, message: 'Simulated failure', traceId: 'trace-1' };
-}
-
-export function memoryDevTicketStore(initial?: string): DevTicketStore {
-  let ticket = initial;
-  return {
-    read: () => ticket,
-    save: (next) => {
-      ticket = next;
-    },
-    forget: () => {
-      ticket = undefined;
-    },
-  };
 }
