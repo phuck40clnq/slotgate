@@ -22,13 +22,20 @@ public class ApiKey {
     private final String keyHash;
     private final String keyPrefix;
     private final Instant createdAt;
+    private final ApiKeyState state;
 
-    public ApiKey(UUID id, ApiKeyEnvironment environment, String keyHash, String keyPrefix, Instant createdAt) {
+    public ApiKey(
+        UUID id, ApiKeyEnvironment environment, String keyHash, String keyPrefix, Instant createdAt, ApiKeyState state
+    ) {
         this.id = Objects.requireNonNull(id, "id");
         this.environment = Objects.requireNonNull(environment, "environment");
         this.keyHash = Objects.requireNonNull(keyHash, "keyHash");
         this.keyPrefix = Objects.requireNonNull(keyPrefix, "keyPrefix");
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
+        this.state = Objects.requireNonNull(state, "state");
+        if (state instanceof ApiKeyState.Revoked revoked && revoked.revokedAt().isBefore(createdAt)) {
+            throw new IllegalArgumentException("revokedAt must not be before createdAt");
+        }
         if (!SHA256_HEX.matcher(keyHash).matches()) {
             throw new IllegalArgumentException("keyHash must be 64 lower-case hexadecimal characters");
         }

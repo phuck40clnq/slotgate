@@ -6,5 +6,5 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface JpaApiKeyRepository extends JpaRepository<JpaApiKeyEntity, UUID> {
-    Optional<JpaApiKeyEntity> findByKeyHashAndRevokedAtIsNull(String keyHash);
+    Optional<JpaApiKeyEntity> findByKeyHash(String keyHash);
 }

@@ -31,9 +31,9 @@ public class ApiKeyPersistenceAdapter implements ApiKeyRepositoryPort {
     }
 
     @Override
-    public Optional<ApiKey> findActiveByHash(String keyHash) {
+    public Optional<ApiKey> findByHash(String keyHash) {
         try {
-            return repository.findByKeyHashAndRevokedAtIsNull(keyHash).map(JpaApiKeyEntity::toDomain);
+            return repository.findByKeyHash(keyHash).map(JpaApiKeyEntity::toDomain);
         } catch (DataAccessException exception) {
             throw new InfrastructureException(AuthInfrasErrorCode.DATABASE_UNAVAILABLE, exception);
         }

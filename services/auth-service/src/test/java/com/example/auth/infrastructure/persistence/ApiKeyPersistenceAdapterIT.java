@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import com.example.auth.common.error.AuthInfrasErrorCode;
 import com.example.auth.common.exception.InfrastructureException;
 import com.example.auth.domain.model.ApiKey;
+import com.example.auth.domain.model.ApiKeyState;
 import com.example.auth.support.ApiKeyFixtures;
 import com.example.auth.support.PostgresIntegrationTest;
 
@@ -27,32 +28,45 @@ class ApiKeyPersistenceAdapterIT extends PostgresIntegrationTest {
         ApiKey apiKey = ApiKeyFixtures.sandboxKey("00000000-0000-0000-0000-0000000000d1", '1');
         adapter.save(apiKey);
 
-        Optional<ApiKey> found = adapter.findActiveByHash(ApiKeyFixtures.hash('1'));
+        Optional<ApiKey> found = adapter.findByHash(ApiKeyFixtures.hash('1'));
 
         assertThat(found).get()
             .returns(apiKey.getId(), ApiKey::getId)
             .returns(apiKey.getEnvironment(), ApiKey::getEnvironment)
             .returns(apiKey.getKeyPrefix(), ApiKey::getKeyPrefix)
-            .returns(apiKey.getCreatedAt(), ApiKey::getCreatedAt);
+            .returns(apiKey.getCreatedAt(), ApiKey::getCreatedAt)
+            .returns(new ApiKeyState.Active(), ApiKey::getState);
     }
 
     @Test
     void findsNoKeyForUnknownHash() {
-        Optional<ApiKey> found = adapter.findActiveByHash(ApiKeyFixtures.hash('e'));
+        Optional<ApiKey> found = adapter.findByHash(ApiKeyFixtures.hash('e'));
 
         assertThat(found).isEmpty();
     }
 
     @Test
-    void findsNoKeyOnceRevoked() {
+    void findsRevokedKeyWithItsRevocationTime() {
         ApiKey apiKey = ApiKeyFixtures.sandboxKey("00000000-0000-0000-0000-0000000000d2", '2');
         adapter.save(apiKey);
         jdbc.update("UPDATE api_keys SET revoked_at = ? WHERE id = ?",
-            Timestamp.from(ApiKeyFixtures.CREATED_AT.plusSeconds(60)), apiKey.getId());
+            Timestamp.from(ApiKeyFixtures.REVOKED_AT), apiKey.getId());
 
-        Optional<ApiKey> found = adapter.findActiveByHash(ApiKeyFixtures.hash('2'));
+        Optional<ApiKey> found = adapter.findByHash(ApiKeyFixtures.hash('2'));
 
-        assertThat(found).isEmpty();
+        assertThat(found).get()
+            .returns(apiKey.getId(), ApiKey::getId)
+            .returns(new ApiKeyState.Revoked(ApiKeyFixtures.REVOKED_AT), ApiKey::getState);
+    }
+
+    @Test
+    void keepsTheRevocationTimeOfASavedRevokedKey() {
+        adapter.save(ApiKeyFixtures.revokedSandboxKey("00000000-0000-0000-0000-0000000000d5", '5'));
+
+        Optional<ApiKey> found = adapter.findByHash(ApiKeyFixtures.hash('5'));
+
+        assertThat(found).get()
+            .returns(new ApiKeyState.Revoked(ApiKeyFixtures.REVOKED_AT), ApiKey::getState);
     }
 
     @Test

@@ -12,6 +12,7 @@ import jakarta.persistence.Table;
 
 import com.example.auth.domain.model.ApiKey;
 import com.example.auth.domain.model.ApiKeyEnvironment;
+import com.example.auth.domain.model.ApiKeyState;
 
 @Entity
 @Table(name = "api_keys")
@@ -44,9 +45,14 @@ public class JpaApiKeyEntity {
         this.keyHash = apiKey.getKeyHash();
         this.keyPrefix = apiKey.getKeyPrefix();
         this.createdAt = apiKey.getCreatedAt();
+        this.revokedAt = switch (apiKey.getState()) {
+            case ApiKeyState.Active active -> null;
+            case ApiKeyState.Revoked revoked -> revoked.revokedAt();
+        };
     }
 
     public ApiKey toDomain() {
-        return new ApiKey(this.id, this.environment, this.keyHash, this.keyPrefix, this.createdAt);
+        ApiKeyState state = this.revokedAt == null ? new ApiKeyState.Active() : new ApiKeyState.Revoked(this.revokedAt);
+        return new ApiKey(this.id, this.environment, this.keyHash, this.keyPrefix, this.createdAt, state);
     }
 }
