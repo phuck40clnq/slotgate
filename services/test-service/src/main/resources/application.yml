@@ -5,6 +5,12 @@ spring:
 server:
   port: ${PORT:6868}
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics
+
 logging:
   level:
     root: INFO
