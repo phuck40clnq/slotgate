@@ -20,7 +20,7 @@ public record ErrorResponse(
 
     public static ErrorResponse invalidRequest() {
         return new ErrorResponse(
-            "INVALID_REQUEST_BODY",
+            "INVALID_REQUEST",
             "Invalid request",
             MDC.get("traceId")
         );
@@ -36,7 +36,7 @@ public record ErrorResponse(
 
     public static ErrorResponse internal() {
         return new ErrorResponse(
-            "INTERNAL_ERROR_BODY",
+            "INTERNAL_ERROR",
             "Internal error",
             MDC.get("traceId")
         );
