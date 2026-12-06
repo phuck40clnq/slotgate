@@ -8,4 +8,3 @@ spring:
   jpa:
     show-sql: false
     open-in-view: false
-    database-platform: org.hibernate.dialect.PostgreSQLDialect
