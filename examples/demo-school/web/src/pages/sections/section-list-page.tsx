@@ -1,4 +1,4 @@
-import type { Section } from '@slotgate/sdk';
+import type { Section, StudentHold } from '@slotgate/sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CardTable, type Column } from '../../app/card-table.tsx';
 import {
@@ -11,8 +11,10 @@ import {
 import { describeFailure, type Failure, FailureNotice, isApiError } from '../../app/failure-notice.tsx';
 import { shouldRetry } from '../../app/query-client.ts';
 import { sectionsKey, studentHoldsKey } from '../../app/query-keys.ts';
+import { describeHoldBlock, holdBlocks } from '../../app/registration-rules.ts';
 import type { CatalogSection } from '../../app/school-server.ts';
 import { useSlotGate } from '../../app/slot-gate.tsx';
+import { useStudentHolds } from '../../app/student-holds.ts';
 import { SelectedHolds } from './selected-holds.tsx';
 
 /** Every open section with its seats left, where the student holds seats, above the sections the student has chosen. */
@@ -25,6 +27,8 @@ export function SectionListPage() {
   const holding = useHoldSeat();
   // The seats come from Slot Gate and the rest of each row from the school, so the list does not wait for the catalog.
   const catalog = useCatalog();
+  // The same query as the chosen sections below, so the rules of the school are checked without another call.
+  const holds = useStudentHolds();
   return (
     <section aria-labelledby="sections-heading">
       <h1 id="sections-heading">Danh sách lớp học phần</h1>
@@ -62,6 +66,7 @@ export function SectionListPage() {
               <SectionTable
                 sections={sections.data.sections}
                 catalog={catalog.data}
+                chosen={holds.data?.holds ?? []}
                 holdingSectionId={holding.isPending ? holding.variables.sectionId : undefined}
                 onHold={(section) => holding.mutate(section)}
               />
@@ -99,11 +104,14 @@ function useHoldSeat() {
 function SectionTable({
   sections,
   catalog,
+  chosen,
   holdingSectionId,
   onHold,
 }: {
   readonly sections: readonly Section[];
   readonly catalog: IndexedCatalog | undefined;
+  /** The sections the student has held or registered for, against which the rules of the school are checked. */
+  readonly chosen: readonly StudentHold[];
   readonly holdingSectionId: string | undefined;
   readonly onHold: (section: Section) => void;
 }) {
@@ -115,15 +123,25 @@ function SectionTable({
     className: 'action',
     cell: ({ section }) => {
       const holdingThis = section.sectionId === holdingSectionId;
+      const blocks = holdBlocks(section, chosen, catalog);
+      const blocksId = `hold-blocks-${section.sectionId}`;
       return (
-        <button
-          type="button"
-          aria-label={`${holdingThis ? 'Đang giữ chỗ' : 'Giữ chỗ'} lớp ${section.code}`}
-          disabled={section.seatsLeft === 0 || holdingSectionId !== undefined}
-          onClick={() => onHold(section)}
-        >
-          {holdingThis ? 'Đang giữ chỗ…' : 'Giữ chỗ'}
-        </button>
+        <>
+          <button
+            type="button"
+            aria-label={`${holdingThis ? 'Đang giữ chỗ' : 'Giữ chỗ'} lớp ${section.code}`}
+            disabled={section.seatsLeft === 0 || blocks.length > 0 || holdingSectionId !== undefined}
+            aria-describedby={blocks.length > 0 ? blocksId : undefined}
+            onClick={() => onHold(section)}
+          >
+            {holdingThis ? 'Đang giữ chỗ…' : 'Giữ chỗ'}
+          </button>
+          {blocks.length > 0 && (
+            <span id={blocksId} className="hold-blocks">
+              {blocks.map(describeHoldBlock).join('; ')}
+            </span>
+          )}
+        </>
       );
     },
   };

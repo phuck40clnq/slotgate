@@ -113,8 +113,8 @@ describe('RegistrationResultPage', () => {
 
     renderRoutes(resultPath, { client });
 
-    expect(await screen.findByRole('row', { name: '2 — Cấu trúc dữ liệu — — SIM102 1 — — —' })).toBeDefined();
     expect(await screen.findByRole('row', { name: 'Tổng cộng 3 1.500.000 2 lớp' })).toBeDefined();
+    expect(screen.getByRole('row', { name: '2 — Cấu trúc dữ liệu — — SIM102 1 — — —' })).toBeDefined();
   });
 
   it('dates the result by the clock of Slot Gate, in the time zone of the school', async () => {

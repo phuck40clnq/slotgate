@@ -1,11 +1,14 @@
 import type { SlotGateClient, StudentHold } from '@slotgate/sdk';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { CardTable, type Column } from '../../app/card-table.tsx';
+import { useCatalog } from '../../app/catalog.ts';
 import { formatSecondsLeft, useSecondsLeft } from '../../app/countdown.ts';
 import { describeFailure, FailureNotice, isApiError } from '../../app/failure-notice.tsx';
 import { studentHoldsKey } from '../../app/query-keys.ts';
+import { chosenCredits } from '../../app/registration-rules.ts';
 import { useSlotGate } from '../../app/slot-gate.tsx';
+import { useStudentHolds } from '../../app/student-holds.ts';
 
 /** How confirming one held seat ended, in the words of the page. */
 interface ConfirmOutcome {
@@ -15,11 +18,8 @@ interface ConfirmOutcome {
 
 /** The sections the student has chosen, with one button that confirms every seat still held. */
 export function SelectedHolds() {
-  const client = useSlotGate();
-  const holds = useQuery({
-    queryKey: studentHoldsKey,
-    queryFn: ({ signal }) => client.listStudentHolds({ signal }),
-  });
+  const holds = useStudentHolds();
+  const catalog = useCatalog();
   const confirming = useConfirmHolds();
   return (
     <section aria-labelledby="selected-heading">
@@ -44,6 +44,7 @@ export function SelectedHolds() {
             return (
               <>
                 <SelectedTable holds={chosen} />
+                {catalog.isSuccess && <p>Đã chọn {chosenCredits(chosen, catalog.data)} tín chỉ.</p>}
                 <button
                   type="button"
                   className="confirm"

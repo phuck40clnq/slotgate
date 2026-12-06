@@ -1,5 +1,4 @@
 import type { StudentHold } from '@slotgate/sdk';
-import { useQuery } from '@tanstack/react-query';
 import { CardTable, type Column } from '../../app/card-table.tsx';
 import {
   describeCatalogFailure,
@@ -9,25 +8,24 @@ import {
   useCatalog,
 } from '../../app/catalog.ts';
 import { describeFailure, FailureNotice } from '../../app/failure-notice.tsx';
-import { studentHoldsKey } from '../../app/query-keys.ts';
 import type { CatalogSection, Meeting } from '../../app/school-server.ts';
 import { useSession } from '../../app/sign-in.tsx';
 import { useSlotGate } from '../../app/slot-gate.tsx';
+import { useStudentHolds } from '../../app/student-holds.ts';
 
 /** The sections the student has registered for, laid out as a printed registration result. */
 export function RegistrationResultPage() {
   const client = useSlotGate();
-  const holds = useQuery({
-    queryKey: studentHoldsKey,
-    queryFn: ({ signal }) => client.listStudentHolds({ signal }),
-  });
+  const holds = useStudentHolds();
   const catalog = useCatalog();
   return (
     <section aria-labelledby="result-heading">
       <h1 id="result-heading">Kết quả đăng ký</h1>
       <StudentName />
-      {/* The clock of Slot Gate dates the result, so that a wrong clock on the computer of the student does not. */}
-      {catalog.isSuccess && <p>Ngày xem: {formatSchoolDate(client.serverNow(), catalog.data.timeZone)}</p>}
+      {/* Once Slot Gate has answered, its clock dates the result, so that a wrong clock on the computer does not. */}
+      {holds.isSuccess && catalog.isSuccess && (
+        <p>Ngày xem: {formatSchoolDate(client.serverNow(), catalog.data.timeZone)}</p>
+      )}
       {catalog.isError && (
         <FailureNotice failure={describeCatalogFailure(catalog.error)} onRetry={() => catalog.refetch()} />
       )}

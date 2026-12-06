@@ -329,3 +329,44 @@ describe('SectionListPage, holding a seat', () => {
     expect(await screen.findByRole('row', { name: 'SIM101 1 Nhập môn lập trình Đang giữ 5:00' })).toBeDefined();
   });
 });
+
+describe('SectionListPage, rules of the school', () => {
+  it('offers no second hold in a section already chosen, and says why', async () => {
+    const client = new FakeSlotGateClient();
+    client.listsStudentHolds(studentHoldList(aStudentHold()));
+    client.listsSections(sectionList(aSection()));
+
+    renderPage(<SectionListPage />, { client });
+
+    const button = await screen.findByRole('button', {
+      name: 'Giữ chỗ lớp SIM101 1',
+      description: 'Bạn đã chọn lớp này',
+    });
+    expect(button.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('offers no hold in a section that meets at once with a registered one, and says why', async () => {
+    const client = new FakeSlotGateClient();
+    client.listsStudentHolds(studentHoldList(aStudentHold({ status: 'CONFIRMED' })));
+    client.listsSections(
+      sectionList(aSection({ sectionId: '7a2d3c0f-4e5b-4d9f-8b62-3f8e1c7d5a24', code: 'SIM102 1' })),
+    );
+    const schoolServer = new FakeSchoolServer();
+    schoolServer.catalog = aCatalog(
+      aCatalogSection(),
+      aCatalogSection({
+        code: 'SIM102 1',
+        courseCode: 'SIM102',
+        meetings: [{ day: 2, firstPeriod: 2, lastPeriod: 4, room: 'P103' }],
+      }),
+    );
+
+    renderPage(<SectionListPage />, { client, schoolServer });
+
+    const button = await screen.findByRole('button', {
+      name: 'Giữ chỗ lớp SIM102 1',
+      description: 'Trùng lịch với lớp SIM101\u00a01',
+    });
+    expect(button.hasAttribute('disabled')).toBe(true);
+  });
+});
