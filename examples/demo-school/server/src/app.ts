@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { fastifyCookie } from '@fastify/cookie';
 import { type FastifyInstance, type FastifyReply, type FastifyRequest, fastify } from 'fastify';
 import type { Account } from './accounts.ts';
+import type { Catalog } from './catalog.ts';
 import { hashPassword, verifyPassword } from './password.ts';
 import { type Session, type SessionStore, sessionLifetimeMs } from './sessions.ts';
 import { type IssueTicket, TicketUnavailableError } from './tickets.ts';
@@ -9,6 +10,7 @@ import { type IssueTicket, TicketUnavailableError } from './tickets.ts';
 /** What the routes run on, created in `main.ts` and replaced in tests. */
 export interface AppDependencies {
   readonly accounts: readonly Account[];
+  readonly catalog: Catalog;
   readonly sessions: SessionStore;
   readonly issueTicket: IssueTicket;
   readonly secureCookie: boolean;
@@ -50,6 +52,45 @@ const ticketBody = {
   type: 'object',
   required: ['ticket', 'expiresAt'],
   properties: { ticket: { type: 'string' }, expiresAt: { type: 'string', format: 'date-time' } },
+} as const;
+
+const meetingBody = {
+  type: 'object',
+  required: ['day', 'firstPeriod', 'lastPeriod', 'room'],
+  properties: {
+    day: { type: 'integer', minimum: 2, maximum: 7 },
+    firstPeriod: { type: 'integer' },
+    lastPeriod: { type: 'integer' },
+    room: { type: 'string' },
+  },
+} as const;
+
+const catalogBody = {
+  type: 'object',
+  required: ['timeZone', 'credits', 'sections'],
+  properties: {
+    timeZone: { type: 'string' },
+    credits: {
+      type: 'object',
+      required: ['min', 'max'],
+      properties: { min: { type: 'integer' }, max: { type: 'integer' } },
+    },
+    sections: {
+      type: 'array',
+      items: {
+        type: 'object',
+        required: ['code', 'courseCode', 'credits', 'lecturer', 'tuition', 'meetings'],
+        properties: {
+          code: { type: 'string' },
+          courseCode: { type: 'string' },
+          credits: { type: 'integer' },
+          lecturer: { type: 'string' },
+          tuition: { type: 'integer' },
+          meetings: { type: 'array', items: meetingBody },
+        },
+      },
+    },
+  },
 } as const;
 
 /** The server of the demo school: it signs its students in and hands the pages a Slot Gate ticket for them. */
@@ -148,6 +189,12 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
         return reply.code(503).send({ code: 'TICKET_UNAVAILABLE', message: 'No ticket can be issued now' });
       }
     },
+  );
+
+  app.get(
+    '/api/catalog',
+    { schema: { headers: cookieHeaders, response: { 200: catalogBody, 401: errorBody } } },
+    async (request, reply) => (sessionOf(request) === undefined ? notSignedIn(reply) : dependencies.catalog),
   );
 
   return app;
