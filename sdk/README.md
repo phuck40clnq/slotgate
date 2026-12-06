@@ -14,6 +14,7 @@ ADR-0009 decides that each school builds its own pages and calls the gateway fro
 |---|---|---|
 | `listSections()` | `GET /api/seat-inventory/sections` | `listSections` in the [seat inventory contract](../contracts/openapi/seat-inventory/seat-inventory.openapi.yaml) |
 | `reserveSeat(sectionId)` | `POST /api/seat-inventory/sections/{sectionId}/holds` | `reserveSeat` in the same contract |
+| `confirmSeatHold(sectionId, holdId)` | `POST /api/seat-inventory/sections/{sectionId}/holds/{holdId}/confirmation` | `confirmSeatHold` in the same contract |
 | `listStudentHolds()` | `GET /api/seat-inventory/me/holds` | `listStudentHolds` in the same contract |
 
 `serverNow()` makes no call. It estimates the time of Slot Gate from the `Date` header of the last answer from behind the gateway. A countdown to `expiresAt` then does not depend on the clock of the browser. The browser reads `Date` only when the gateway exposes it through cross-origin resource sharing (CORS).

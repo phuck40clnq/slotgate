@@ -64,6 +64,25 @@ export interface SlotGateClient {
   reserveSeat(sectionId: string, options?: RequestOptions): Promise<SeatHold>;
 
   /**
+   * Confirms a hold of the student of the ticket before its `expiresAt`, so that the hold keeps its seat and no
+   * longer expires. Calling again returns the confirmed hold, also after a lost answer.
+   *
+   * @throws {SlotGateApiError} `INVALID_REQUEST` when `sectionId` or `holdId` is not a UUID.
+   * @throws {SlotGateApiError} `GATEWAY_401` when the ticket is missing, invalid or expired.
+   * @throws {SlotGateApiError} `HOLD_NOT_FOUND` when the student has no hold with this ID in the section.
+   * @throws {SlotGateApiError} `HOLD_EXPIRED` when the hold expired before it was confirmed.
+   * @throws {SlotGateApiError} `INTERNAL_ERROR` when the seat inventory fails inside.
+   * @throws {SlotGateApiError} `GATEWAY_500` when the gateway fails inside.
+   * @throws {SlotGateApiError} `GATEWAY_502` when the gateway cannot connect to the seat inventory.
+   * @throws {SlotGateApiError} `GATEWAY_503` when the gateway knows no instance of the seat inventory.
+   * @throws {SlotGateApiError} `GATEWAY_504` when the seat inventory does not answer the gateway in time.
+   * @throws {SlotGateTransportError} `SDK_NETWORK_FAILURE` when Slot Gate cannot be reached or its answer breaks off.
+   * @throws {SlotGateTransportError} `SDK_UNREADABLE_RESPONSE` when the response breaks the contract.
+   * @throws The error of `getTicket` when it rejects, and the reason of `signal` when the call is aborted.
+   */
+  confirmSeatHold(sectionId: string, holdId: string, options?: RequestOptions): Promise<SeatHold>;
+
+  /**
    * Lists the current holds of the student of the ticket, ordered by section code. A held hold leaves the list once
    * its `expiresAt` passes, since it can no longer be confirmed.
    *
@@ -105,6 +124,13 @@ export function createSlotGateClient(options: SlotGateClientOptions): SlotGateCl
         connection,
         'POST',
         `api/seat-inventory/sections/${encodeURIComponent(sectionId)}/holds`,
+        requestOptions,
+      ),
+    confirmSeatHold: (sectionId, holdId, requestOptions = {}) =>
+      callJson(
+        connection,
+        'POST',
+        `api/seat-inventory/sections/${encodeURIComponent(sectionId)}/holds/${encodeURIComponent(holdId)}/confirmation`,
         requestOptions,
       ),
     listStudentHolds: (requestOptions = {}) =>

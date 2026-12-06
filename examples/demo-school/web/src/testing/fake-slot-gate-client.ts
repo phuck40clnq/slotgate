@@ -60,6 +60,11 @@ export class FakeSlotGateClient implements SlotGateClient {
     return settle(this.#holdAnswers.shift());
   }
 
+  // No page confirms a hold yet, so this call has no answer to give.
+  confirmSeatHold(_sectionId: string, _holdId: string, _options?: RequestOptions): Promise<SeatHold> {
+    return settle(undefined);
+  }
+
   listStudentHolds(_options?: RequestOptions): Promise<StudentHoldList> {
     return settle(this.#studentHoldAnswers.shift());
   }
