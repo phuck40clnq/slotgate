@@ -5,6 +5,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.slf4j.MDC;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import jakarta.servlet.Filter;
@@ -37,7 +39,9 @@ import lombok.extern.slf4j.Slf4j;
  *   <li>Correlating logs across multiple microservices if the request ID is propagated</li>
  * </ul>
  */
+// Runs before the security chain, so a denied request also gets its request ID (SVC-08, API-21).
 @Component
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @Slf4j
 public class RequestIdFilter implements Filter {
 
