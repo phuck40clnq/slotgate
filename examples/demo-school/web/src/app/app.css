@@ -90,6 +90,11 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+/* One weekly meeting a line, so that the day, the periods and the room of a meeting line up across their cells. */
+.meeting-lines {
+  white-space: pre-line;
+}
+
 .hold-soonest td {
   font-weight: 700;
   color: #a4262c;
