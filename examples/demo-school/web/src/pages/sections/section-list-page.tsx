@@ -1,12 +1,12 @@
-import { type Section, SlotGateApiError } from '@slotgate/sdk';
+import type { Section } from '@slotgate/sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router';
-import { describeFailure, type Failure, FailureNotice } from '../../app/failure-notice.tsx';
+import { describeFailure, type Failure, FailureNotice, isApiError } from '../../app/failure-notice.tsx';
 import { shouldRetry } from '../../app/query-client.ts';
 import { sectionsKey, studentHoldsKey } from '../../app/query-keys.ts';
 import { useSlotGate } from '../../app/slot-gate.tsx';
+import { SelectedHolds } from './selected-holds.tsx';
 
-/** Every open section with its seats left, where the student holds a seat. */
+/** Every open section with its seats left, where the student holds seats, above the sections the student has chosen. */
 export function SectionListPage() {
   const client = useSlotGate();
   const sections = useQuery({
@@ -17,6 +17,10 @@ export function SectionListPage() {
   return (
     <section aria-labelledby="sections-heading">
       <h1 id="sections-heading">Danh sách lớp học phần</h1>
+      <p>
+        Bấm “Giữ chỗ” là Slot Gate giữ chỗ cho bạn ngay, trong vài phút. Bấm “Xác nhận đăng ký” để đăng ký chính thức
+        các lớp đã chọn.
+      </p>
       {holding.status === 'error' && (
         <FailureNotice
           failure={describeHoldFailure(holding.error, holding.variables)}
@@ -48,22 +52,21 @@ export function SectionListPage() {
           }
         }
       })()}
+      <SelectedHolds />
     </section>
   );
 }
 
 function useHoldSeat() {
   const client = useSlotGate();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (section: Section) => client.reserveSeat(section.sectionId),
     // Holding again returns the hold the student already has (ADR-0006), so a retry never holds a second seat.
     retry: (failureCount, error) => shouldRetry(failureCount, error),
-    onSuccess: async (hold) => {
-      await queryClient.invalidateQueries({ queryKey: studentHoldsKey });
-      await navigate(`/holds/${hold.holdId}`);
-    },
+    // The new hold joins the chosen sections below the list. The list itself is not read again, so that every hold at
+    // the opening peak does not also load all sections; its seats left may lag by a hold until the next read.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: studentHoldsKey }),
     onError: async (error) => {
       // The section filled up or closed after the list arrived, so the list on the page is out of date.
       if (isApiError(error, 'SECTION_FULL') || isApiError(error, 'SECTION_NOT_FOUND')) {
@@ -132,8 +135,4 @@ function describeHoldFailure(error: Error, section: Section): Failure {
     return { kind: 'final', message: `Lớp ${section.code} không còn mở.` };
   }
   return describeFailure(error, `Không giữ được chỗ ở lớp ${section.code}`);
-}
-
-function isApiError(error: Error, code: string): boolean {
-  return error instanceof SlotGateApiError && error.code === code;
 }
