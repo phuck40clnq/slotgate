@@ -18,6 +18,7 @@ The server answers the pages of the school only, never Slot Gate. Every error bo
 | `GET /api/session` | Names the signed-in student, or answers `401` |
 | `DELETE /api/session` | Signs the student out |
 | `POST /api/tickets` | Hands the signed-in student a ticket for the SDK, with the time it expires |
+| `GET /api/catalog` | The generated data of `server/src/catalog.ts` on each section, which the pages match to Slot Gate's by code, with the credits allowed and the time zone |
 
 ## Configuration
 

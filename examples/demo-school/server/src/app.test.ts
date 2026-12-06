@@ -2,6 +2,7 @@ import type { LightMyRequestResponse } from 'fastify';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { seededAccounts } from './accounts.ts';
 import { type AppDependencies, buildApp, sessionCookie } from './app.ts';
+import { seededCatalog } from './catalog.ts';
 import { createSessionStore, sessionLifetimeMs } from './sessions.ts';
 import { type IssueTicket, TicketUnavailableError } from './tickets.ts';
 
@@ -17,6 +18,7 @@ async function serverWith(overrides: Partial<AppDependencies> = {}) {
   const clock = { time: tenOClock };
   const app = await buildApp({
     accounts: seededAccounts,
+    catalog: seededCatalog,
     sessions: createSessionStore({ now: () => clock.time, newId: () => 'session-1' }),
     issueTicket: ticketOf,
     secureCookie: false,
@@ -186,6 +188,26 @@ describe('POST /api/tickets', () => {
       500,
       { code: 'INTERNAL_ERROR', message: 'The demo school server failed' },
     ]);
+  });
+});
+
+describe('GET /api/catalog', () => {
+  it('hands the signed-in student the catalog of the school', async () => {
+    const { app } = await serverWith();
+    await signIn(app);
+
+    const response = await app.inject({ method: 'GET', url: '/api/catalog', cookies: signedInCookie });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual(seededCatalog);
+  });
+
+  it('hands no catalog to someone who has not signed in', async () => {
+    const { app } = await serverWith();
+
+    const response = await app.inject({ method: 'GET', url: '/api/catalog' });
+
+    expect([response.statusCode, response.json().code]).toEqual([401, 'NOT_SIGNED_IN']);
   });
 });
 
