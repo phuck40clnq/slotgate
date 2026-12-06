@@ -1,8 +1,13 @@
-import type { SchoolServer, Session, Student, Ticket } from '../app/school-server.ts';
+import type { Catalog, SchoolServer, Session, Student, Ticket } from '../app/school-server.ts';
+import { aCatalog, aCatalogSection } from './fixtures.ts';
 
-/** The demo school server written by hand for page tests, with one account and tickets it counts. */
+/** The demo school server written by hand for page tests, with one account, tickets it counts and a catalog to set. */
 export class FakeSchoolServer implements SchoolServer {
   ticketsIssued = 0;
+  /** The catalog it hands out; by default the school's data on `aSection` only. */
+  catalog: Catalog = aCatalog(aCatalogSection());
+  /** The error it rejects a read of the catalog with, while set. */
+  catalogFailure: Error | undefined;
   #student: Student | undefined;
 
   constructor(signedIn = true) {
@@ -28,5 +33,12 @@ export class FakeSchoolServer implements SchoolServer {
   async issueTicket(_signal?: AbortSignal): Promise<Ticket> {
     this.ticketsIssued += 1;
     return { ticket: `ticket-${this.ticketsIssued}`, expiresAt: '2026-11-27T10:15:00.000Z' };
+  }
+
+  async readCatalog(_signal?: AbortSignal): Promise<Catalog> {
+    if (this.catalogFailure !== undefined) {
+      throw this.catalogFailure;
+    }
+    return this.catalog;
   }
 }

@@ -2,6 +2,7 @@
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { describe, expect, it, onTestFinished } from 'vitest';
+import { aCatalog, aCatalogSection } from '../testing/fixtures.ts';
 import { createSchoolServer, SchoolServerError } from './school-server.ts';
 
 interface Received {
@@ -79,6 +80,15 @@ describe('createSchoolServer', () => {
     const issued = await schoolServer.issueTicket();
 
     expect([issued, received[0]?.method, received[0]?.path]).toEqual([ticket, 'POST', '/api/tickets']);
+  });
+
+  it('gets the catalog of the school', async () => {
+    const catalog = aCatalog(aCatalogSection());
+    const { schoolServer, received } = await schoolServerAnswering(200, catalog);
+
+    const read = await schoolServer.readCatalog();
+
+    expect([read, received[0]?.method, received[0]?.path]).toEqual([catalog, 'GET', '/api/catalog']);
   });
 
   it.each([

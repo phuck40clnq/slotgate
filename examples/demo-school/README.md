@@ -72,7 +72,7 @@ Page tests render in `jsdom` with Testing Library and replace the SDK with a han
 
 | Path | Holds |
 |---|---|
-| `web/src/pages/sections/` | The list of sections at `/`, with seats left and capacity, where a student holds seats |
+| `web/src/pages/sections/` | The list of sections at `/`, with the school's data, seats left and capacity, where a student holds seats |
 | `web/src/pages/sections/selected-holds.tsx` | The chosen sections below the list: held seats count down by the clock of Slot Gate, the soonest to expire first, and one button confirms them all |
 | `web/src/pages/registrations/` | The registration result at `/registrations`: the signed-in student and the registered sections, numbered, with their total |
 | `web/src/app/sign-in.tsx` | The sign-in form and the session of the student, read from the server of the demo school |
