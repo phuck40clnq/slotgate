@@ -8,9 +8,16 @@ import { aHold, anErrorBody, aSection, aStudentHold, sectionList, studentHoldLis
 import { renderPage, renderRoutes } from '../../testing/render-page.tsx';
 import { SectionListPage } from './section-list-page.tsx';
 
+/** A client whose student has chosen no section yet, as the table of chosen sections first reads. */
+function aClientWithoutHolds(): FakeSlotGateClient {
+  const client = new FakeSlotGateClient();
+  client.listsStudentHolds(studentHoldList());
+  return client;
+}
+
 describe('SectionListPage', () => {
   it('lists each section with its code, title, seats left and capacity', async () => {
-    const client = new FakeSlotGateClient();
+    const client = aClientWithoutHolds();
     client.listsSections(sectionList(aSection({ code: 'SIM101 1', title: 'Nhập môn lập trình' })));
 
     renderPage(<SectionListPage />, { client });
@@ -19,7 +26,7 @@ describe('SectionListPage', () => {
   });
 
   it('marks a section without seats left as full', async () => {
-    const client = new FakeSlotGateClient();
+    const client = aClientWithoutHolds();
     client.listsSections(sectionList(aSection({ code: 'SIM102 1', title: 'Cấu trúc dữ liệu', seatsLeft: 0 })));
 
     renderPage(<SectionListPage />, { client });
@@ -28,7 +35,7 @@ describe('SectionListPage', () => {
   });
 
   it('says so when no section is open', async () => {
-    const client = new FakeSlotGateClient();
+    const client = aClientWithoutHolds();
     client.listsSections(sectionList());
 
     renderPage(<SectionListPage />, { client });
@@ -36,13 +43,25 @@ describe('SectionListPage', () => {
     expect(await screen.findByText('Chưa có lớp nào mở.')).toBeDefined();
   });
 
+  it('explains that holding a seat keeps it at once for a few minutes, until the student confirms', async () => {
+    const client = aClientWithoutHolds();
+    client.listsSections(sectionList(aSection()));
+
+    renderPage(<SectionListPage />, { client });
+
+    expect(await screen.findByText(/^Bấm “Giữ chỗ” là Slot Gate giữ chỗ cho bạn ngay, trong vài phút\./)).toBeDefined();
+  });
+
   it('shows a loading status until the list arrives', () => {
-    const client = new FakeSlotGateClient();
+    const client = aClientWithoutHolds();
     client.staysPending();
 
     renderPage(<SectionListPage />, { client });
 
-    expect(screen.getByRole('status').textContent).toBe('Đang tải danh sách lớp…');
+    expect(screen.getAllByRole('status').map((status) => status.textContent)).toEqual([
+      'Đang tải danh sách lớp…',
+      'Đang tải các lớp đã chọn…',
+    ]);
   });
 
   it.each([
@@ -74,7 +93,7 @@ describe('SectionListPage', () => {
     ],
     ['an error outside the SDK', new Error('Simulated'), 'Không tải được danh sách lớp.'],
   ])('explains %s', async (_case, error, message) => {
-    const client = new FakeSlotGateClient();
+    const client = aClientWithoutHolds();
     client.failsWith(error);
 
     renderPage(<SectionListPage />, { client });
@@ -83,7 +102,7 @@ describe('SectionListPage', () => {
   });
 
   it('signs the student out to sign in again when the gateway rejects the ticket', async () => {
-    const client = new FakeSlotGateClient();
+    const client = aClientWithoutHolds();
     client.failsWith(new SlotGateApiError(401, anErrorBody('GATEWAY_401')));
     renderPage(
       <RequireSignIn>
@@ -98,7 +117,7 @@ describe('SectionListPage', () => {
   });
 
   it('lists the sections after a retry once Slot Gate answers again', async () => {
-    const client = new FakeSlotGateClient();
+    const client = aClientWithoutHolds();
     client.failsWith(new SlotGateTransportError('SDK_NETWORK_FAILURE', 'Simulated', {}));
     client.listsSections(sectionList(aSection()));
     renderPage(<SectionListPage />, { client });
@@ -112,8 +131,8 @@ describe('SectionListPage', () => {
 describe('SectionListPage, holding a seat', () => {
   const secondSection = aSection({ sectionId: '7a2d3c0f-4e5b-4d9f-8b62-3f8e1c7d5a24', code: 'SIM102 1' });
 
-  it('holds a seat in the chosen section and opens its countdown', async () => {
-    const client = new FakeSlotGateClient();
+  it('holds a seat in the chosen section and lists it among the chosen sections', async () => {
+    const client = aClientWithoutHolds();
     client.listsSections(sectionList(aSection(), secondSection));
     client.holdsSeat(aHold());
     client.listsStudentHolds(studentHoldList(aStudentHold()));
@@ -121,12 +140,12 @@ describe('SectionListPage, holding a seat', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Giữ chỗ lớp SIM101 1' }));
 
-    expect(await screen.findByRole('heading', { name: 'Giữ chỗ lớp SIM101 1' })).toBeDefined();
+    expect(await screen.findByRole('row', { name: 'SIM101 1 Nhập môn lập trình Đang giữ 5:00' })).toBeDefined();
     expect(client.reservedSections).toEqual([aSection().sectionId]);
   });
 
   it('retries a hold that failed on the way, since holding again cannot hold a second seat', async () => {
-    const client = new FakeSlotGateClient();
+    const client = aClientWithoutHolds();
     client.listsSections(sectionList(aSection()));
     client.failsToHoldWith(new SlotGateTransportError('SDK_NETWORK_FAILURE', 'Simulated', {}));
     client.holdsSeat(aHold());
@@ -135,12 +154,12 @@ describe('SectionListPage, holding a seat', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Giữ chỗ lớp SIM101 1' }));
 
-    expect(await screen.findByRole('heading', { name: 'Giữ chỗ lớp SIM101 1' })).toBeDefined();
+    expect(await screen.findByRole('row', { name: 'SIM101 1 Nhập môn lập trình Đang giữ 5:00' })).toBeDefined();
     expect(client.reservedSections).toEqual([aSection().sectionId, aSection().sectionId]);
   });
 
   it('offers no hold in a section without seats left', async () => {
-    const client = new FakeSlotGateClient();
+    const client = aClientWithoutHolds();
     client.listsSections(sectionList(aSection({ seatsLeft: 0 })));
 
     renderPage(<SectionListPage />, { client });
@@ -149,7 +168,7 @@ describe('SectionListPage, holding a seat', () => {
   });
 
   it('lets no second hold start while one is on its way', async () => {
-    const client = new FakeSlotGateClient();
+    const client = aClientWithoutHolds();
     client.listsSections(sectionList(aSection(), secondSection));
     client.holdStaysPending();
     renderPage(<SectionListPage />, { client });
@@ -164,7 +183,7 @@ describe('SectionListPage, holding a seat', () => {
   });
 
   it('says the section has just filled up and lists the sections again', async () => {
-    const client = new FakeSlotGateClient();
+    const client = aClientWithoutHolds();
     client.listsSections(sectionList(aSection({ seatsLeft: 1 })));
     client.failsToHoldWith(new SlotGateApiError(409, anErrorBody('SECTION_FULL')));
     client.listsSections(sectionList(aSection({ seatsLeft: 0 })));
@@ -185,7 +204,7 @@ describe('SectionListPage, holding a seat', () => {
       'Không giữ được chỗ ở lớp SIM101 1 (mã lỗi SDK_UNREADABLE_RESPONSE).',
     ],
   ])('explains a hold refused for %s', async (_case, error, message) => {
-    const client = new FakeSlotGateClient();
+    const client = aClientWithoutHolds();
     client.listsSections(sectionList(aSection()));
     client.failsToHoldWith(error);
     client.listsSections(sectionList(aSection()));
@@ -198,7 +217,7 @@ describe('SectionListPage, holding a seat', () => {
 
   it('holds the seat when the student tries again after the retries ran out', async () => {
     const networkFailure = new SlotGateTransportError('SDK_NETWORK_FAILURE', 'Simulated', {});
-    const client = new FakeSlotGateClient();
+    const client = aClientWithoutHolds();
     client.listsSections(sectionList(aSection()));
     client.failsToHoldWith(networkFailure);
     client.failsToHoldWith(networkFailure);
@@ -210,6 +229,6 @@ describe('SectionListPage, holding a seat', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Thử lại' }));
 
-    expect(await screen.findByRole('heading', { name: 'Giữ chỗ lớp SIM101 1' })).toBeDefined();
+    expect(await screen.findByRole('row', { name: 'SIM101 1 Nhập môn lập trình Đang giữ 5:00' })).toBeDefined();
   });
 });

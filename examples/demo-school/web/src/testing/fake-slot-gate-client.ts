@@ -5,8 +5,10 @@ type Answer<T> = { readonly value: T } | { readonly error: Error } | 'pending';
 /** An SDK client written by hand for page tests: each call takes the next answer queued for it. */
 export class FakeSlotGateClient implements SlotGateClient {
   readonly reservedSections: string[] = [];
+  readonly confirmedHolds: string[] = [];
   readonly #sectionAnswers: Answer<SectionList>[] = [];
   readonly #holdAnswers: Answer<SeatHold>[] = [];
+  readonly #confirmAnswers: Answer<SeatHold>[] = [];
   readonly #studentHoldAnswers: Answer<StudentHoldList>[] = [];
   #serverTime = Date.parse('2026-11-27T10:00:00.000Z');
 
@@ -32,6 +34,18 @@ export class FakeSlotGateClient implements SlotGateClient {
 
   holdStaysPending(): void {
     this.#holdAnswers.push('pending');
+  }
+
+  confirmsHold(hold: SeatHold): void {
+    this.#confirmAnswers.push({ value: hold });
+  }
+
+  failsToConfirmWith(error: Error): void {
+    this.#confirmAnswers.push({ error });
+  }
+
+  confirmStaysPending(): void {
+    this.#confirmAnswers.push('pending');
   }
 
   listsStudentHolds(holds: StudentHoldList): void {
@@ -60,9 +74,9 @@ export class FakeSlotGateClient implements SlotGateClient {
     return settle(this.#holdAnswers.shift());
   }
 
-  // No page confirms a hold yet, so this call has no answer to give.
-  confirmSeatHold(_sectionId: string, _holdId: string, _options?: RequestOptions): Promise<SeatHold> {
-    return settle(undefined);
+  confirmSeatHold(_sectionId: string, holdId: string, _options?: RequestOptions): Promise<SeatHold> {
+    this.confirmedHolds.push(holdId);
+    return settle(this.#confirmAnswers.shift());
   }
 
   listStudentHolds(_options?: RequestOptions): Promise<StudentHoldList> {

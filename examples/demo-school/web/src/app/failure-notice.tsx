@@ -12,7 +12,7 @@ export type Failure =
  * Explains a failed call to Slot Gate, or to the demo school server for its ticket, where `failed` says what did not
  * happen, such as "Không tải được …".
  */
-export function describeFailure(error: Error, failed: string): Failure {
+export function describeFailure(error: unknown, failed: string): Failure {
   if (error instanceof SchoolServerError) {
     return error.status === 401
       ? { kind: 'ticket-rejected', message: 'Phiên đăng nhập đã hết hạn.' }
@@ -28,6 +28,11 @@ export function describeFailure(error: Error, failed: string): Failure {
     return { kind: 'retryable', message: `${failed} (mã lỗi ${error.code}).` };
   }
   return { kind: 'retryable', message: `${failed}.` };
+}
+
+/** Whether Slot Gate answered with the error `code`. */
+export function isApiError(error: unknown, code: string): boolean {
+  return error instanceof SlotGateApiError && error.code === code;
 }
 
 export function FailureNotice({ failure, onRetry }: { readonly failure: Failure; readonly onRetry: () => void }) {
