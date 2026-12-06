@@ -12,6 +12,10 @@ public record ErrorResponse(String code, String message, String traceId) {
         return new ErrorResponse("INVALID_REQUEST", "Invalid request", MDC.get("traceId"));
     }
 
+    public static ErrorResponse serviceUnavailable() {
+        return new ErrorResponse("SERVICE_UNAVAILABLE", "Service temporarily unavailable", MDC.get("traceId"));
+    }
+
     public static ErrorResponse internal() {
         return new ErrorResponse("INTERNAL_ERROR", "Internal error", MDC.get("traceId"));
     }

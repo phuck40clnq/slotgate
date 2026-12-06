@@ -61,7 +61,13 @@ paths:
               schema:
                 $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
         "500":
-          description: An infrastructure failure the caller cannot fix (`INTERNAL_ERROR`)
+          description: An unexpected failure the caller cannot fix (`INTERNAL_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "503":
+          description: This service cannot reach its database; the caller may retry later (`SERVICE_UNAVAILABLE`)
           content:
             application/json:
               schema:
@@ -277,7 +283,7 @@ components:
 
     InternalError:
       description: >
-        An infrastructure failure the caller cannot fix, in this service (`INTERNAL_ERROR`) or in the gateway
+        An unexpected failure the caller cannot fix, in this service (`INTERNAL_ERROR`) or in the gateway
         (`GATEWAY_500`)
       content:
         application/json:
@@ -292,7 +298,9 @@ components:
             $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
 
     ServiceUnavailable:
-      description: The gateway knows no instance of this service; the caller may retry later (`GATEWAY_503`)
+      description: >
+        A dependency is unavailable and the caller may retry later: the gateway knows no instance of this service
+        (`GATEWAY_503`), or this service cannot reach its database (`SERVICE_UNAVAILABLE`)
       content:
         application/json:
           schema:
