@@ -37,6 +37,7 @@ export interface SlotGateClient {
    * @throws {SlotGateApiError} `GATEWAY_500` when the gateway fails inside.
    * @throws {SlotGateApiError} `GATEWAY_502` when the gateway cannot connect to the seat inventory.
    * @throws {SlotGateApiError} `GATEWAY_503` when the gateway knows no instance of the seat inventory.
+   * @throws {SlotGateApiError} `SERVICE_UNAVAILABLE` when the seat inventory cannot reach its database.
    * @throws {SlotGateApiError} `GATEWAY_504` when the seat inventory does not answer the gateway in time.
    * @throws {SlotGateTransportError} `SDK_NETWORK_FAILURE` when Slot Gate cannot be reached or its answer breaks off.
    * @throws {SlotGateTransportError} `SDK_UNREADABLE_RESPONSE` when the response breaks the contract.
@@ -56,6 +57,7 @@ export interface SlotGateClient {
    * @throws {SlotGateApiError} `GATEWAY_500` when the gateway fails inside.
    * @throws {SlotGateApiError} `GATEWAY_502` when the gateway cannot connect to the seat inventory.
    * @throws {SlotGateApiError} `GATEWAY_503` when the gateway knows no instance of the seat inventory.
+   * @throws {SlotGateApiError} `SERVICE_UNAVAILABLE` when the seat inventory cannot reach its database.
    * @throws {SlotGateApiError} `GATEWAY_504` when the seat inventory does not answer the gateway in time.
    * @throws {SlotGateTransportError} `SDK_NETWORK_FAILURE` when Slot Gate cannot be reached or its answer breaks off.
    * @throws {SlotGateTransportError} `SDK_UNREADABLE_RESPONSE` when the response breaks the contract.
@@ -75,6 +77,7 @@ export interface SlotGateClient {
    * @throws {SlotGateApiError} `GATEWAY_500` when the gateway fails inside.
    * @throws {SlotGateApiError} `GATEWAY_502` when the gateway cannot connect to the seat inventory.
    * @throws {SlotGateApiError} `GATEWAY_503` when the gateway knows no instance of the seat inventory.
+   * @throws {SlotGateApiError} `SERVICE_UNAVAILABLE` when the seat inventory cannot reach its database.
    * @throws {SlotGateApiError} `GATEWAY_504` when the seat inventory does not answer the gateway in time.
    * @throws {SlotGateTransportError} `SDK_NETWORK_FAILURE` when Slot Gate cannot be reached or its answer breaks off.
    * @throws {SlotGateTransportError} `SDK_UNREADABLE_RESPONSE` when the response breaks the contract.
@@ -92,6 +95,7 @@ export interface SlotGateClient {
    * @throws {SlotGateApiError} `GATEWAY_500` when the gateway fails inside.
    * @throws {SlotGateApiError} `GATEWAY_502` when the gateway cannot connect to the seat inventory.
    * @throws {SlotGateApiError} `GATEWAY_503` when the gateway knows no instance of the seat inventory.
+   * @throws {SlotGateApiError} `SERVICE_UNAVAILABLE` when the seat inventory cannot reach its database.
    * @throws {SlotGateApiError} `GATEWAY_504` when the seat inventory does not answer the gateway in time.
    * @throws {SlotGateTransportError} `SDK_NETWORK_FAILURE` when Slot Gate cannot be reached or its answer breaks off.
    * @throws {SlotGateTransportError} `SDK_UNREADABLE_RESPONSE` when the response breaks the contract.

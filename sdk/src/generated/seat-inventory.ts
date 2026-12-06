@@ -300,7 +300,7 @@ export interface components {
                 readonly "application/json": components["schemas"]["ErrorResponse"];
             };
         };
-        /** @description An infrastructure failure the caller cannot fix, in this service (`INTERNAL_ERROR`) or in the gateway (`GATEWAY_500`) */
+        /** @description An unexpected failure the caller cannot fix, in this service (`INTERNAL_ERROR`) or in the gateway (`GATEWAY_500`) */
         readonly InternalError: {
             headers: {
                 readonly [name: string]: unknown;
@@ -318,7 +318,7 @@ export interface components {
                 readonly "application/json": components["schemas"]["ErrorResponse"];
             };
         };
-        /** @description The gateway knows no instance of this service; the caller may retry later (`GATEWAY_503`) */
+        /** @description A dependency is unavailable and the caller may retry later: the gateway knows no instance of this service (`GATEWAY_503`), or this service cannot reach its database (`SERVICE_UNAVAILABLE`) */
         readonly ServiceUnavailable: {
             headers: {
                 readonly [name: string]: unknown;
@@ -417,8 +417,17 @@ export interface operations {
                     readonly "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description An infrastructure failure the caller cannot fix (`INTERNAL_ERROR`) */
+            /** @description An unexpected failure the caller cannot fix (`INTERNAL_ERROR`) */
             readonly 500: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description This service cannot reach its database; the caller may retry later (`SERVICE_UNAVAILABLE`) */
+            readonly 503: {
                 headers: {
                     readonly [name: string]: unknown;
                 };
