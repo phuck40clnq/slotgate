@@ -17,7 +17,7 @@ The server answers the pages of the school only, never Slot Gate. Every error bo
 | `POST /api/session` | Signs a seeded student in with a username and a password, and sets the session cookie |
 | `GET /api/session` | Names the signed-in student, or answers `401` |
 | `DELETE /api/session` | Signs the student out |
-| `POST /api/tickets` | Hands the signed-in student a ticket for the SDK, with the time it expires |
+| `POST /api/tickets` | Hands the SDK a student ticket for the signed-in student, with the time it expires |
 
 ## Configuration
 
@@ -27,7 +27,7 @@ The server answers the pages of the school only, never Slot Gate. Every error bo
 | `HOST` | `127.0.0.1` | Where the server listens |
 | `PORT` | `3001` | The port of the server |
 | `COOKIE_SECURE` | `false` | `true` marks the session cookie `Secure`, for HTTPS |
-| `DEV_TICKETS_FILE` | `dev-tickets.json` | The ticket file that the server reads until Slot Gate issues tickets |
+| `DEV_TICKETS_FILE` | `dev-tickets.json` | The file of student tickets that the server reads until Slot Gate issues them |
 
 The variables are listed in `web/.env.example` and `server/.env.example`. The server stops at start-up when one is invalid.
 
@@ -42,7 +42,7 @@ Requirements: Node 24.15 or later and pnpm 11, with the gateway, `auth-service` 
    pnpm --filter @slotgate/sdk run build
    ```
 
-2. Write `server/dev-tickets.json`, which git ignores: an object from the student ID of each seeded account to a ticket that the gateway accepts. Each ticket is signed with the local key of `auth-service` and has that student ID as `sub`.
+2. Write `server/dev-tickets.json`, which git ignores: an object from the student ID of each seeded account to a student ticket that the gateway accepts. Each one is signed with the local key of `auth-service` and has that student ID as `sub`.
 
 3. Start the server on `http://localhost:3001`:
 
@@ -56,7 +56,7 @@ Requirements: Node 24.15 or later and pnpm 11, with the gateway, `auth-service` 
    pnpm --filter demo-school-web run dev
    ```
 
-5. Sign in on the page with a seeded account. The Vite proxy forwards `/api` to the server, and the pages get each Slot Gate ticket from it.
+5. Sign in on the page with a seeded account. The Vite proxy forwards `/api` to the server, and the pages get each student ticket from it.
 
 ## Test
 
@@ -74,10 +74,10 @@ Page tests render in `jsdom` with Testing Library and replace the SDK with a han
 | `web/src/pages/sections/` | The list of sections at `/`, with seats left and capacity, where a student holds seats |
 | `web/src/pages/sections/selected-holds.tsx` | The chosen sections below the list: held seats count down by the clock of Slot Gate, the soonest to expire first, and one button confirms them all |
 | `web/src/app/sign-in.tsx` | The sign-in form and the session of the student, read from the server of the demo school |
-| `web/src/app/ticket.ts` | The `getTicket` of the SDK, which keeps the ticket in the query cache until 30 seconds before it expires |
+| `web/src/app/ticket.ts` | The `getTicket` of the SDK, which keeps the student ticket in the query cache until 30 seconds before it expires |
 | `web/src/app/credit.ts` | The source credit that the footer of every page shows in Vietnamese |
 | `server/src/app.ts` | The routes, the session cookie and the error bodies |
-| `server/src/tickets.ts` | `issueTicket`, whose inside reads the ticket file until Slot Gate issues tickets for the API key of the school |
+| `server/src/tickets.ts` | `issueTicket`, whose inside reads the file of student tickets until Slot Gate issues them for the API key of the school |
 | `server/src/accounts.ts` | The seeded accounts, with scrypt hashes of their passwords only |
 
 The seeded accounts are fictional students:

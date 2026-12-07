@@ -44,7 +44,7 @@ How TypeScript is written in `sdk/` and `examples/`, for everyone who writes or 
 | TS-15 | Request and response types MUST come from `components["schemas"]` of the files that `openapi-typescript` generates from `contracts/openapi/`, never from their `paths`, because those are the paths behind the gateway. | Review |
 | TS-16 | Generated files MUST live in `sdk/src/generated/`, MUST NOT be edited by hand, and MUST be regenerated in the change that changes their contract. | Review |
 | TS-17 | The SDK MUST NOT have a runtime dependency, and MUST reach Slot Gate only through `fetch`. | Review |
-| TS-18 | The SDK MUST send the ticket as `Authorization: Bearer <ticket>`, and MUST NOT send `X-Internal-User-Id`, because only the gateway sets it. | Test |
+| TS-18 | The SDK MUST send the student ticket as `Authorization: Bearer <student-ticket>`, and MUST NOT send `X-Internal-User-Id`, because only the gateway sets it. | Test |
 | TS-19 | An SDK call MUST resolve with its typed response, or reject with an SDK error that carries the HTTP status and the stable `code` of the error response. An aborted signal MAY reject with its reason, and a failing `getTicket` with its own error, because both come from the caller. | Test |
 | TS-20 | A network failure and an unreadable response MUST reject with SDK errors of their own codes, distinct from the codes of Slot Gate. | Test |
 | TS-21 | Every export of the SDK MUST come from `sdk/src/index.ts`, with a documentation comment that has a one-sentence summary and one `@throws` line per error code. | Review |
