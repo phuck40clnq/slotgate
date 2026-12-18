@@ -79,4 +79,65 @@ class ApiKeyTest {
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("revokedAt");
     }
+
+    @Test
+    void issuesAnActiveKeyThatKeepsOnlyTheHashAndTheFirstCharactersOfTheKey() {
+        ApiKey apiKey = ApiKey.issue(ID, ApiKeyEnvironment.SANDBOX, ApiKeyFixtures.SANDBOX_KEY,
+            ApiKeyFixtures.CREATED_AT);
+
+        assertThat(apiKey)
+            .returns(ApiKeyFixtures.SANDBOX_KEY_HASH, ApiKey::getKeyHash)
+            .returns(ApiKeyFixtures.SANDBOX_KEY_PREFIX, ApiKey::getKeyPrefix)
+            .returns(ApiKeyFixtures.CREATED_AT, ApiKey::getCreatedAt)
+            .returns(ACTIVE, ApiKey::getState);
+    }
+
+    @Test
+    void issuesALiveKeyUnderTheStartOfLiveKeys() {
+        ApiKey apiKey = ApiKey.issue(ID, ApiKeyEnvironment.LIVE,
+            "sg_live_Ab3xYz0123456789abcdefghijklmnopqrstuvwxyz_", ApiKeyFixtures.CREATED_AT);
+
+        assertThat(apiKey.getKeyPrefix()).isEqualTo("sg_live_Ab3xYz");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "LIVE,    sg_sandbox_Ab3xYz0123456789abcdefghijklmnopqrstuvwxyz_",
+        "SANDBOX, sg_sandbox_Ab3xYz0123456789abcdefghijklmnopqrstuvwxyz",
+        "SANDBOX, sg_sandbox_Ab3xYz0123456789abcdefghijklmnopqrstuvwxyz_0",
+        "SANDBOX, sg_sandbox_Ab3xYz0123456789abcdefghijklmnopqrstuvwxyz+",
+        "SANDBOX, sg_sandbox_Ab3xYz0123456789abcdefghijklmnopqrstuvwxy=="
+    })
+    void rejectsAKeyThatIsNotAWholeKeyOfItsEnvironment(ApiKeyEnvironment environment, String key) {
+        assertThatThrownBy(() -> ApiKey.issue(ID, environment, key, ApiKeyFixtures.CREATED_AT))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("whole");
+    }
+
+    @Test
+    void hashesAKeyWithSha256InLowerCaseHex() {
+        String hash = ApiKey.hashOf("abc");
+
+        assertThat(hash).isEqualTo("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    }
+
+    @Test
+    void revokesAnActiveKeyAtTheGivenTime() {
+        ApiKey apiKey = ApiKeyFixtures.sandboxKey("00000000-0000-0000-0000-0000000000c2", 'a');
+
+        ApiKey revoked = apiKey.revoke(ApiKeyFixtures.REVOKED_AT);
+
+        assertThat(revoked)
+            .returns(apiKey.getId(), ApiKey::getId)
+            .returns(new ApiKeyState.Revoked(ApiKeyFixtures.REVOKED_AT), ApiKey::getState);
+    }
+
+    @Test
+    void keepsTheFirstRevocationTimeWhenRevokedAgain() {
+        ApiKey apiKey = ApiKeyFixtures.revokedSandboxKey("00000000-0000-0000-0000-0000000000c3", 'a');
+
+        ApiKey revokedAgain = apiKey.revoke(ApiKeyFixtures.REVOKED_AT.plusSeconds(60));
+
+        assertThat(revokedAgain.getState()).isEqualTo(new ApiKeyState.Revoked(ApiKeyFixtures.REVOKED_AT));
+    }
 }

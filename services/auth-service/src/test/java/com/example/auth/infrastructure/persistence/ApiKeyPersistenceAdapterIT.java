@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.sql.Timestamp;
 import java.util.Optional;
+import java.util.UUID;
 
 import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.Test;
@@ -67,6 +68,36 @@ class ApiKeyPersistenceAdapterIT extends PostgresIntegrationTest {
 
         assertThat(found).get()
             .returns(new ApiKeyState.Revoked(ApiKeyFixtures.REVOKED_AT), ApiKey::getState);
+    }
+
+    @Test
+    void findsSavedKeyByItsId() {
+        ApiKey apiKey = ApiKeyFixtures.sandboxKey("00000000-0000-0000-0000-0000000000d6", '6');
+        adapter.save(apiKey);
+
+        Optional<ApiKey> found = adapter.findById(apiKey.getId());
+
+        assertThat(found).get()
+            .returns(ApiKeyFixtures.hash('6'), ApiKey::getKeyHash)
+            .returns(new ApiKeyState.Active(), ApiKey::getState);
+    }
+
+    @Test
+    void findsNoKeyForUnknownId() {
+        Optional<ApiKey> found = adapter.findById(UUID.fromString("00000000-0000-0000-0000-0000000000df"));
+
+        assertThat(found).isEmpty();
+    }
+
+    @Test
+    void storesTheRevocationOfAKeySavedActiveBefore() {
+        ApiKey apiKey = ApiKeyFixtures.sandboxKey("00000000-0000-0000-0000-0000000000d7", '7');
+        adapter.save(apiKey);
+
+        adapter.save(apiKey.revoke(ApiKeyFixtures.REVOKED_AT));
+
+        assertThat(jdbc.queryForObject("SELECT revoked_at FROM api_keys WHERE id = ?", Timestamp.class,
+            apiKey.getId())).isEqualTo(Timestamp.from(ApiKeyFixtures.REVOKED_AT));
     }
 
     @Test

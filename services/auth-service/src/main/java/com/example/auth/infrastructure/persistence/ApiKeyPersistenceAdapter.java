@@ -1,6 +1,7 @@
 package com.example.auth.infrastructure.persistence;
 
 import java.util.Optional;
+import java.util.UUID;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataAccessException;
@@ -34,6 +35,15 @@ public class ApiKeyPersistenceAdapter implements ApiKeyRepositoryPort {
     public Optional<ApiKey> findByHash(String keyHash) {
         try {
             return repository.findByKeyHash(keyHash).map(JpaApiKeyEntity::toDomain);
+        } catch (DataAccessException exception) {
+            throw new InfrastructureException(AuthInfrasErrorCode.DATABASE_UNAVAILABLE, exception);
+        }
+    }
+
+    @Override
+    public Optional<ApiKey> findById(UUID id) {
+        try {
+            return repository.findById(id).map(JpaApiKeyEntity::toDomain);
         } catch (DataAccessException exception) {
             throw new InfrastructureException(AuthInfrasErrorCode.DATABASE_UNAVAILABLE, exception);
         }
