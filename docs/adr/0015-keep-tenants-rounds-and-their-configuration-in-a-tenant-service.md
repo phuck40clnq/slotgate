@@ -47,7 +47,7 @@ Tenants:
 - An API key belongs to one tenant, and the student ticket gains a `tenant` claim (API-22), which the gateway passes in `X-Internal-Tenant-Id`.
 - The gateway limits requests per tenant (CORE-04).
 - The gateway allows cross-origin requests from origins each tenant registers, as ADR-0010 expects.
-- Keys include `tenant_id` from the start, so partitioning needs no code change while code identifies rows by UUID. A tenant's own database needs routing code and an ADR.
+- Table keys include `tenant_id` from the start, so partitioning needs no code change while code identifies rows by UUID. A tenant's own database needs routing code and an ADR.
 
 Rounds:
 
@@ -73,7 +73,7 @@ Administration:
 
 - School administrators sign in to `console/` with email and password kept by `auth-service`, which issues their token; `user-service` keeps their profiles.
 - The gateway accepts that token only on administration operations, and the student ticket only on student ones.
-- `console/` adds no dependency beyond ADR-0010, and the [TypeScript standard](../standards/typescript.md) covers it.
+- `console/` adds no dependency beyond ADR-0010, and the [TypeScript standard](../standards/typescript.md) widens its scope to it.
 
 ## Consequences
 
@@ -90,4 +90,4 @@ Worse:
 - Existing API keys need a tenant.
 - [Product](../core/product.md) changes after acceptance (DOC-57): no waitlist, eligibility from imported lists, and new concepts and settings.
 
-To watch: consumer lag before opening, submission p99 with row-level security, and import time for 20,000 rows.
+To watch: consumer lag before opening, submission p99 with row-level security, and 20,000-row import time.
