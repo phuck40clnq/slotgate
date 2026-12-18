@@ -1,0 +1,68 @@
+# The checks every pull request must pass: ./mvnw verify in each Java service, and pnpm run verify.
+name: verify
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A group holds one running and one pending run, and a newer run cancels the pending one. A pull request keeps only
+# its newest run, while each commit on main gets a group of its own, so every commit there is checked.
+concurrency:
+  group: verify-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  java:
+    name: java (${{ matrix.path }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      # One failing service must not hide the result of the others.
+      fail-fast: false
+      matrix:
+        # user-service stays out until its debt is paid: it has only a startup test and skips the coverage gate.
+        path:
+          - services/auth-service
+          - services/gateway-service
+          - services/seat-inventory-service
+          - services/test-service
+          - templates/spring-boot-service
+    defaults:
+      run:
+        working-directory: ${{ matrix.path }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          # One cache per service, since each needs other dependencies.
+          cache-dependency-path: |
+            ${{ matrix.path }}/pom.xml
+            platform/java/*/pom.xml
+      # Every service inherits java-parent, which imports java-bom: install both first, as a developer machine does.
+      - name: Install the shared POMs
+        run: |
+          ./mvnw --batch-mode --no-transfer-progress -f "$GITHUB_WORKSPACE/platform/java/java-bom/pom.xml" install
+          ./mvnw --batch-mode --no-transfer-progress -f "$GITHUB_WORKSPACE/platform/java/java-parent/pom.xml" install
+      - name: Verify
+        run: ./mvnw --batch-mode --no-transfer-progress verify
+
+  typescript:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # Without a version input, the action installs the pnpm that packageManager in package.json names.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run verify
