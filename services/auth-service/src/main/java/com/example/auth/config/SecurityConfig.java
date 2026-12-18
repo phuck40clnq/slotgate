@@ -2,6 +2,7 @@ package com.example.auth.config;
 
 import java.io.IOException;
 
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -20,6 +21,8 @@ import jakarta.servlet.http.HttpServletResponse;
  * Opens, in every profile, only the operations that callers outside the service use, and denies every other path.
  */
 @Configuration
+// An API key command starts no web server, so it has no request to secure and no HttpSecurity to build one.
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class SecurityConfig {
 
     @Bean

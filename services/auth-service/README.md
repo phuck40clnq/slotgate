@@ -41,6 +41,22 @@ SPRING_PROFILES_ACTIVE=local OAUTH_JWK_SET_URI=http://localhost:8082/oauth2/jwks
 
 Registering and signing in publish events, so they need Kafka and Schema Registry from [`infrastructure/kafka/`](../../infrastructure/kafka/README.md).
 
+### API keys
+
+The commands of [ADR-0012](../../docs/adr/0012-issue-student-tickets-to-school-servers-that-present-an-api-key.md) create and revoke the API key of a school's server. They start no web server and exit when done:
+
+```bash
+cd services/auth-service
+SPRING_PROFILES_ACTIVE=local OAUTH_JWK_SET_URI=http://localhost:8082/oauth2/jwks ./mvnw spring-boot:run -Dspring-boot.run.arguments="create-api-key --environment sandbox"
+SPRING_PROFILES_ACTIVE=local OAUTH_JWK_SET_URI=http://localhost:8082/oauth2/jwks ./mvnw spring-boot:run -Dspring-boot.run.arguments="revoke-api-key <id>"
+```
+
+- `--environment` takes `sandbox` or `live`.
+- `create-api-key` prints the key once, alone on its line, and only to an interactive terminal, as [JAVA-44](../../docs/standards/java.md#logging) requires; the service keeps only its hash.
+- The log line `API key created` gives the key's ID, environment and first characters, never the key.
+- Without a terminal, as with redirected output or a job on a hosting platform, `create-api-key` creates no key and exits with `1`.
+- The exit code is `0` when done, `1` when refused or failed, as with `API_KEY_NOT_FOUND`, and `2` for wrong arguments. Maven shows a code other than `0` in `Process terminated with exit code`.
+
 ## Test
 
 ```bash
@@ -56,6 +72,9 @@ This needs no Docker and no running database: the integration tests start their 
 - `ApiKeysTableIT`: the database rejects an API key row with an unknown environment, a malformed hash, a prefix that does not match its environment, or a revocation before its creation
 - `DatabaseCredentialsIT`: `dev` and `prod` take the database and its credentials from the environment only
 - `SecurityConfigIT`: over HTTP, register, login, `GET /oauth2/jwks` and `GET /actuator/health` pass the security chain, every other path and method gets `404` `RESOURCE_NOT_FOUND` with its request ID, and no default user exists
+- `ApiKeyCommandsIT`: in the test JVM, whose output is no terminal, `create-api-key` refuses and stores nothing; `revoke-api-key` revokes a key or fails with `API_KEY_NOT_FOUND`; wrong arguments store nothing and are not logged
+- `ApiKeyCommandsInTerminalIT`: in a JVM of its own under a pseudo-terminal from `script`, `create-api-key` prints only the key, stores its hash, and logs no key to the console or the log file
+- `SystemConsoleTerminalIT`: run in a JVM of its own with output redirected to a file, `create-api-key` refuses and stores no key, also when `jdk.console` names another console provider
 
 ## Details
 
