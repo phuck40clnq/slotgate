@@ -4,10 +4,11 @@ import java.util.UUID;
 
 import com.example.auth.domain.model.AuthUser;
 
-// Simulated users; the hash is never checked against a password in these tests.
+// Simulated users. No real hasher made PASSWORD_HASH; tests that check a password pair it with PASSWORD themselves.
 public final class AuthUserFixtures {
 
-    private static final String PASSWORD_HASH = "$2a$10$simulatedhashsimulatedhashsimulatedhashsimulatedhash.";
+    public static final String PASSWORD = "simulated-password";
+    public static final String PASSWORD_HASH = "$2a$10$simulatedhashsimulatedhashsimulatedhashsimulatedhash.";
 
     private AuthUserFixtures() {
     }
