@@ -57,7 +57,7 @@ Every service uses this layout under `com.example.<service>`:
 | ID | Rule | Check |
 |---|---|---|
 | JAVA-20 | Domain and application code MUST NOT call `Instant.now()`, `LocalDateTime.now()`, `UUID.randomUUID()` or `new Random()`. | Review |
-| JAVA-21 | Time MUST come from an injected `java.time.Clock`, and identifiers from an injected generator port, so that tests control both. | Review |
+| JAVA-21 | In domain and application code, time MUST come from an injected `java.time.Clock`, and identifiers from an injected generator port, so that tests control both. | Review |
 | JAVA-22 | Time MUST be stored and transported as an `Instant` in UTC; a time zone applies only for display. | Review |
 
 ## Spring
