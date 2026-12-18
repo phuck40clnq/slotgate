@@ -52,7 +52,7 @@ Joining:
 Admission:
 
 - Every second, raise the round's mark by the smaller of N and the places left under M, never past the last number given.
-- A student whose number the mark reaches is admitted, and takes an admission ticket that expires with the admission. Each admission records its configuration version (CORE-06).
+- A student whose number the mark reaches is admitted, and takes an admission ticket that expires with the admission. Each admission records its configuration and list versions (CORE-06).
 - The ticket is a JWT signed by the waiting room's own key, published as JWKS ([ADR-0003](0003-use-jwt-rsa.md)). Its `sub` is the student ID, and it names the tenant and the round.
 
 The software development kit (SDK) shows the student's number minus the mark, one value per round that a cache serves. It reads again after `Retry-After`, 1 s at first.
