@@ -132,7 +132,7 @@ components:
 
     InternalError:
       description: >
-        An infrastructure failure the caller cannot fix, in this service (`INTERNAL_ERROR`) or in the gateway
+        An unexpected failure the caller cannot fix, in this service (`INTERNAL_ERROR`) or in the gateway
         (`GATEWAY_500`)
       content:
         application/json:
