@@ -1,4 +1,10 @@
 spring:
+  # Without this, PostgreSQL's detail of a broken constraint puts the values of the row, such as an email, in the log.
+  datasource:
+    hikari:
+      data-source-properties:
+        logServerErrorDetail: false
+
   # The schema comes from the Flyway migrations only; Hibernate checks that the entities match it.
   jpa:
     hibernate:

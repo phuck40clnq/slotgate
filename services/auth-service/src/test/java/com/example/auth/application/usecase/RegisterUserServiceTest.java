@@ -6,7 +6,6 @@ import static org.junit.jupiter.params.provider.Arguments.arguments;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -70,8 +69,7 @@ class RegisterUserServiceTest {
 
         assertThatThrownBy(() -> service.register(REGISTRATION))
             .isInstanceOf(BusinessException.class)
-            .hasFieldOrPropertyWithValue("errorCode", AuthBusinessErrorCode.USER_ALREADY_EXISTS)
-            .hasFieldOrPropertyWithValue("params", Map.of("email", EMAIL));
+            .hasFieldOrPropertyWithValue("errorCode", AuthBusinessErrorCode.USER_ALREADY_EXISTS);
     }
 
     @Test

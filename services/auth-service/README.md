@@ -71,7 +71,8 @@ This needs no Docker and no running database: the integration tests start their 
 - `ApiKeyPersistenceAdapterIT`: an API key is found by its hash, also once revoked with its revocation time, and a second key with the same hash is rejected
 - `ApiKeysTableIT`: the database rejects an API key row with an unknown environment, a malformed hash, a prefix that does not match its environment, or a revocation before its creation
 - `DatabaseCredentialsIT`: `dev` and `prod` take the database and its credentials from the environment only
-- `AuthControllerIT`: over HTTP, register and login answer `400` `INVALID_REQUEST` with the request ID when the email, the password or the whole body is missing, or the body is not JSON; no part of such a body is logged
+- `AuthControllerIT`: over HTTP, register and login answer `400` `INVALID_REQUEST` with the request ID when the email, the password or the whole body is missing, or the body is not JSON; no part of such a body is logged, nor an email that is already registered
+- `RegisterUserServiceIT`: when another request takes the email between the lookup and the save, the log names the broken constraint, not the email
 - `SecurityConfigIT`: over HTTP, register, login, `GET /oauth2/jwks` and `GET /actuator/health` pass the security chain, every other path and method gets `404` `RESOURCE_NOT_FOUND` with its request ID, and no default user exists
 - `ApiKeyCommandsIT`: in the test JVM, whose output is no terminal, `create-api-key` refuses and stores nothing; `revoke-api-key` revokes a key or fails with `API_KEY_NOT_FOUND`; wrong arguments store nothing and are not logged
 - `RevokeApiKeyConcurrencyIT`: 2 and 50 parallel revocations of one key all report the one revocation time that the database keeps
