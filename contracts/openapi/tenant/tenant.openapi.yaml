@@ -259,8 +259,9 @@ paths:
                 $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
         "409":
           description: >
-            The round is open, and the request changes its opening time or its configuration version (`ROUND_OPENED`);
-            it has closed (`ROUND_CLOSED`); or another round of the term has this name (`ROUND_NAME_TAKEN`)
+            The round is open, and the request changes its opening time or its configuration version
+            (`ROUND_ALREADY_OPEN`); it has closed (`ROUND_CLOSED`); or another round of the term has this name
+            (`ROUND_NAME_TAKEN`)
           content:
             application/json:
               schema:
