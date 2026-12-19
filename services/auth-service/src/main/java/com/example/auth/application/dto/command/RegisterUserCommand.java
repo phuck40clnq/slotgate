@@ -1,6 +1,6 @@
 package com.example.auth.application.dto.command;
 
-import lombok.NonNull;
+import java.util.Objects;
 
 /**
  * Request DTO for user registration.
@@ -12,7 +12,10 @@ import lombok.NonNull;
  * @param email the user's email address, must not be null
  * @param password the user's password, must not be null
  */
-public record RegisterUserCommand(
-    @NonNull String email,
-    @NonNull String password
-) {}
+public record RegisterUserCommand(String email, String password) {
+
+    public RegisterUserCommand {
+        Objects.requireNonNull(email, "email");
+        Objects.requireNonNull(password, "password");
+    }
+}

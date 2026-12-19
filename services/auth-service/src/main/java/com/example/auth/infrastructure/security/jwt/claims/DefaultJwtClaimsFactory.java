@@ -24,13 +24,13 @@ public class DefaultJwtClaimsFactory
 
         Map<String, Object> claims = new HashMap<>();
 
-        claims.put(JwtClaimNames.ISSUER, props.getIssuer());
+        claims.put(JwtClaimNames.ISSUER, props.issuer());
 
         claims.put(JwtClaimNames.SUBJECT, user.userId().toString());
-        claims.put(JwtClaimNames.AUDIENCE, props.getAudiences());
+        claims.put(JwtClaimNames.AUDIENCE, props.audiences());
         claims.put(JwtClaimNames.ISSUED_AT, now.getEpochSecond());
         claims.put(JwtClaimNames.EXPIRES_AT,
-                   now.plusSeconds(props.getAccessTokenExp()).getEpochSecond());
+                   now.plusSeconds(props.accessTokenExp()).getEpochSecond());
 
         return claims;
     }

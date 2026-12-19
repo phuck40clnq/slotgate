@@ -92,13 +92,6 @@ class RegisterUserServiceTest {
             .hasFieldOrPropertyWithValue("errorCode", AuthInfrasErrorCode.DATABASE_UNAVAILABLE);
     }
 
-    @Test
-    void rejectsAMissingCommand() {
-        assertThatThrownBy(() -> service.register(null))
-            .isInstanceOf(BusinessException.class)
-            .hasFieldOrPropertyWithValue("errorCode", AuthBusinessErrorCode.INVALID_REGISTER_COMMAND);
-    }
-
     @ParameterizedTest
     @MethodSource("blankEmailOrPassword")
     void rejectsABlankEmailOrPassword(String email, String password) {

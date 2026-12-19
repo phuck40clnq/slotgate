@@ -1,6 +1,6 @@
 package com.example.auth.adapter.web.dto;
 
-import lombok.NonNull;
+import java.util.Objects;
 
 /**
  * Response DTO representing an authentication token.
@@ -9,6 +9,9 @@ import lombok.NonNull;
  * Contains the access token used for subsequent authenticated requests.
  * </p>
  */
-public record TokenResponse(
-    @NonNull String token
-) {}
+public record TokenResponse(String token) {
+
+    public TokenResponse {
+        Objects.requireNonNull(token, "token");
+    }
+}

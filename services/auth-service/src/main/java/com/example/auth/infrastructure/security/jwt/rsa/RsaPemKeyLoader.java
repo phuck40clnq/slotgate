@@ -37,8 +37,8 @@ public class RsaPemKeyLoader implements RsaKeyLoader {
 	@Override
 	public KeyPair load() {
         try {
-            PrivateKey privateKey = loadPrivateKey(props.getPrivateKey());
-            PublicKey publicKey = loadPublicKey(props.getPublicKey());
+            PrivateKey privateKey = loadPrivateKey(props.privateKey());
+            PublicKey publicKey = loadPublicKey(props.publicKey());
             return new KeyPair(publicKey, privateKey);
         } catch (Exception e) {
             throw new IllegalStateException("Failed to load RSA key pair", e);

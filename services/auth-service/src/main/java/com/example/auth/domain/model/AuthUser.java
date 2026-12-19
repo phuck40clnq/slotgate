@@ -1,10 +1,9 @@
 package com.example.auth.domain.model;
 
+import java.util.Objects;
 import java.util.UUID;
 
 import lombok.Getter;
-import lombok.NonNull;
-import lombok.RequiredArgsConstructor;
 
 /**
  * Domain model representing an authenticated user.
@@ -14,19 +13,21 @@ import lombok.RequiredArgsConstructor;
  * It does not include profile or business-related data.
  * </p>
  */
-@RequiredArgsConstructor
 @Getter
 public class AuthUser {
 
     /** Unique identifier of the user. */
-    @NonNull 
     private final UUID id;
 
     /** Email address used as the user's login identifier. */
-    @NonNull 
     private final String email;
 
     /** Hashed password used for authentication. */
-    @NonNull 
     private final String passwordHash;
+
+    public AuthUser(UUID id, String email, String passwordHash) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.email = Objects.requireNonNull(email, "email");
+        this.passwordHash = Objects.requireNonNull(passwordHash, "passwordHash");
+    }
 }
