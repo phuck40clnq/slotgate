@@ -1,5 +1,15 @@
 components:
   securitySchemes:
+    schoolAdministrator:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        The token of a school administrator, which `auth-service` issues after an email and password sign-in to the
+        console (ADR-0015). Its `scope` holds `admin`, and its `tenant` is the ID of the administrator's school. The
+        gateway accepts it only on administration operations, answers `403` (`GATEWAY_403`) to any other token there,
+        and passes its `sub` in `X-Internal-User-Id` and its `tenant` in `X-Internal-Tenant-Id`.
+
     schoolSystem:
       type: apiKey
       in: header

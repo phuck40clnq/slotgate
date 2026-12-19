@@ -1,0 +1,1208 @@
+openapi: 3.0.3
+info:
+  title: Tenant API
+  version: 1.0.0
+  description: >
+    Terms, registration rounds, configuration versions, student lists and allowed web origins of a school, which its
+    administrators manage from the console (ADR-0015). The gateway exposes it at `/api/tenant` instead of
+    `/api/v1/tenant`, so every operation also lists the errors that the gateway answers itself. The school is never in
+    a path or a body: each operation reaches only the tenant in `X-Internal-Tenant-Id`, and anything of another tenant
+    is not found (CORE-11). The platform operator creates tenants with a command, not here.
+
+paths:
+  /api/v1/tenant/terms:
+    get:
+      operationId: listTerms
+      summary: List the terms of the school, newest first
+      security:
+        - schoolAdministrator: []
+      parameters:
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+      responses:
+        "200":
+          description: Terms found, possibly none
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TermsResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+    post:
+      operationId: createTerm
+      summary: Create a term, which groups the rounds that open its sections
+      description: >
+        Registrations and credit caps span every round of a term. A name is unique in the school, so repeating the
+        request, also concurrently or as a retry after a lost response, creates nothing and gets `409`.
+      security:
+        - schoolAdministrator: []
+      parameters:
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTermRequest"
+      responses:
+        "201":
+          description: Term created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TermResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: Another term of the school has this name (`TERM_NAME_TAKEN`)
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /api/v1/tenant/rounds:
+    get:
+      operationId: listRounds
+      summary: List the registration rounds of the school, latest opening first
+      security:
+        - schoolAdministrator: []
+      parameters:
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+        - name: termId
+          in: query
+          required: false
+          description: Only the rounds of this term; without it, every round of the school
+          schema:
+            type: string
+            format: uuid
+          example: "2c7d9e1f-4a5b-4c6d-8e7f-0a1b2c3d4e5f"
+      responses:
+        "200":
+          description: Rounds found, possibly none
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoundsResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+    post:
+      operationId: createRound
+      summary: Schedule a registration round, such as a cohort's window or an adjustment round
+      description: >
+        Students can join the round between `opensAt` and `closesAt` once its student list is imported; until then,
+        nobody is on the list and every join is refused. A name is unique in the term, so repeating the request, also
+        concurrently or as a retry after a lost response, schedules nothing and gets `409`.
+      security:
+        - schoolAdministrator: []
+      parameters:
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRoundRequest"
+      responses:
+        "201":
+          description: Round scheduled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoundResponse"
+        "400":
+          description: >
+            The request breaks this contract (`INVALID_REQUEST`), or `opensAt` is not in the future or not before
+            `closesAt` (`ROUND_TIMES_INVALID`)
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: >
+            The school has no such term (`TERM_NOT_FOUND`) or configuration version
+            (`CONFIGURATION_VERSION_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "409":
+          description: Another round of the term has this name (`ROUND_NAME_TAKEN`)
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /api/v1/tenant/rounds/{roundId}:
+    get:
+      operationId: getRound
+      summary: Read a registration round and its current student list version
+      security:
+        - schoolAdministrator: []
+      parameters:
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+        - $ref: "#/components/parameters/RoundId"
+      responses:
+        "200":
+          description: Round found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoundResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/RoundNotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+    put:
+      operationId: updateRound
+      summary: Change a registration round
+      description: >
+        Replaces the name, the times and the configuration version. Before `opensAt` all of them can change. From
+        `opensAt` the round keeps its opening time and its configuration version, which it locks, so only the name and
+        `closesAt` can change; from `closesAt` nothing can. Repeating the request changes nothing more; of concurrent
+        requests, the last one to arrive wins.
+      security:
+        - schoolAdministrator: []
+      parameters:
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+        - $ref: "#/components/parameters/RoundId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateRoundRequest"
+      responses:
+        "200":
+          description: Round changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoundResponse"
+        "400":
+          description: >
+            The request breaks this contract (`INVALID_REQUEST`), or `closesAt` is in the past, or `opensAt` is not
+            before it or, for a round not yet open, not in the future (`ROUND_TIMES_INVALID`)
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: >
+            The school has no such round (`ROUND_NOT_FOUND`) or configuration version
+            (`CONFIGURATION_VERSION_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "409":
+          description: >
+            The round is open, and the request changes its opening time or its configuration version (`ROUND_OPENED`);
+            it has closed (`ROUND_CLOSED`); or another round of the term has this name (`ROUND_NAME_TAKEN`)
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /api/v1/tenant/rounds/{roundId}/student-list-versions:
+    post:
+      operationId: createStudentListVersion
+      summary: Import a round's student list, or edit its current version
+      description: >
+        A CSV body replaces the whole list; a JSON body adds, replaces and removes students of the current version.
+        Either way the body is checked whole before anything is stored, and a valid one becomes the next version, also
+        while the round is open, which then applies to later joins and submissions. A repeated import creates another
+        version with the same students, so a retry is safe; a repeated or concurrent edit gets `409`, because its
+        `basedOnVersionId` is no longer current.
+      security:
+        - schoolAdministrator: []
+      parameters:
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+        - $ref: "#/components/parameters/RoundId"
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema:
+              type: string
+              maxLength: 5000000
+              description: >
+                UTF-8 rows under the header `studentId,groups,creditCap`, at most 50,000 of them. Assumption: that
+                leaves room above the 20,000 students of the opening peak. `studentId` is the UUID of the student
+                ticket, once per file; never a name or a student code (CORE-07). `groups` holds group codes separated
+                by `;`, possibly none. An empty `creditCap` means that the round's configuration applies.
+            example: |
+              studentId,groups,creditCap
+              7f1c2a4e-3b5d-4e6f-8a9b-0c1d2e3f4a5b,K68;CS,
+              9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d,K67,25
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EditStudentListRequest"
+      responses:
+        "201":
+          description: Version created; it is now the current version of the round's list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentListVersionResponse"
+        "400":
+          description: >
+            The request breaks this contract, such as an edit that is empty or names a student twice
+            (`INVALID_REQUEST`); the file holds more than 50,000 students (`STUDENT_LIST_TOO_LARGE`); or some of its
+            rows are wrong, such as a malformed or repeated student ID, and the message names the first 10 line
+            numbers without their content (`STUDENT_LIST_INVALID`)
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/RoundNotFound"
+        "409":
+          description: >
+            The round has closed (`ROUND_CLOSED`), or an edit is based on a version that is not the current one
+            (`STUDENT_LIST_CHANGED`)
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /api/v1/tenant/configuration-versions:
+    get:
+      operationId: listConfigurationVersions
+      summary: List the configuration versions of the school, newest first
+      description: The first version is the latest. The settings of a version are read with `getConfigurationVersion`.
+      security:
+        - schoolAdministrator: []
+      parameters:
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+      responses:
+        "200":
+          description: Versions found, possibly none
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfigurationVersionsResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+    post:
+      operationId: saveConfigurationVersion
+      summary: Save a new configuration version
+      description: >
+        A version never changes once saved, so every outcome can name the rules behind it (CORE-06). It applies to no
+        round until a round that has not opened is changed to it. Repeating the request, also concurrently or as a
+        retry after a lost response, saves another version with the same settings, which no round uses until one is
+        changed to it.
+      security:
+        - schoolAdministrator: []
+      parameters:
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveConfigurationVersionRequest"
+      responses:
+        "201":
+          description: Version saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfigurationVersionResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /api/v1/tenant/configuration-versions/{configurationVersionId}:
+    get:
+      operationId: getConfigurationVersion
+      summary: Read a configuration version with its settings
+      security:
+        - schoolAdministrator: []
+      parameters:
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+        - name: configurationVersionId
+          in: path
+          required: true
+          description: The ID of a configuration version of the school
+          schema:
+            type: string
+            format: uuid
+          example: "5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e"
+      responses:
+        "200":
+          description: Version found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfigurationVersionResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The school has no configuration version with this ID (`CONFIGURATION_VERSION_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /api/v1/tenant/allowed-origins:
+    get:
+      operationId: listAllowedOrigins
+      summary: List the web origins from which browsers may call Slot Gate for the school, oldest first
+      security:
+        - schoolAdministrator: []
+      parameters:
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+      responses:
+        "200":
+          description: Origins found, possibly none
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AllowedOriginsResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+    post:
+      operationId: addAllowedOrigin
+      summary: Allow browsers on one web origin of the school to call Slot Gate
+      description: >
+        The school's registration page runs on this origin, and the gateway then answers its cross-origin requests
+        (ADR-0010). The gateway learns of it through an event, so it applies within moments, not at once. Repeating the
+        request, also concurrently or as a retry after a lost response, returns the origin already allowed.
+      security:
+        - schoolAdministrator: []
+      parameters:
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddAllowedOriginRequest"
+      responses:
+        "200":
+          description: The origin was already allowed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AllowedOriginResponse"
+        "201":
+          description: Origin allowed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AllowedOriginResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /api/v1/tenant/allowed-origins/{originId}:
+    delete:
+      operationId: removeAllowedOrigin
+      summary: Stop browsers on one web origin from calling Slot Gate for the school
+      description: >
+        The gateway stops answering cross-origin requests from it within moments, also while a round is open.
+        Repeating the request, or a concurrent one, removes nothing more and gets `404`.
+      security:
+        - schoolAdministrator: []
+      parameters:
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+        - name: originId
+          in: path
+          required: true
+          description: The ID of an origin the school allows
+          schema:
+            type: string
+            format: uuid
+          example: "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f"
+      responses:
+        "204":
+          description: Origin removed
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: The school allows no origin with this ID (`ORIGIN_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+components:
+  securitySchemes:
+    schoolAdministrator:
+      $ref: "./../headers/headers.openapi.yaml#/components/securitySchemes/schoolAdministrator"
+
+  parameters:
+    RoundId:
+      name: roundId
+      in: path
+      required: true
+      description: The ID of a round of the school
+      schema:
+        type: string
+        format: uuid
+      example: "8e3a5c7d-1b2f-4d4e-9c6a-7f8e9d0c1b2a"
+
+  responses:
+    InvalidRequest:
+      description: The request breaks this contract, such as a missing field or a malformed ID (`INVALID_REQUEST`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    Unauthorized:
+      description: The gateway found no valid token (`GATEWAY_401`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    Forbidden:
+      description: The token is valid but is not a school administrator's, such as a student ticket (`GATEWAY_403`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    RoundNotFound:
+      description: The school has no round with this ID (`ROUND_NOT_FOUND`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    InternalError:
+      description: >
+        An unexpected failure the caller cannot fix, in this service (`INTERNAL_ERROR`) or in the gateway
+        (`GATEWAY_500`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    BadGateway:
+      description: The gateway could not connect to this service (`GATEWAY_502`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    ServiceUnavailable:
+      description: >
+        A dependency is unavailable and the caller may retry later: the gateway knows no instance of this service
+        (`GATEWAY_503`), or this service cannot reach its database (`SERVICE_UNAVAILABLE`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    GatewayTimeout:
+      description: The connection to this service, or its answer, timed out at the gateway (`GATEWAY_504`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+  schemas:
+    Name:
+      type: string
+      minLength: 1
+      maxLength: 100
+      pattern: '\S'
+      description: A name for people, not only spaces
+      example: "Semester 1, 2026-2027"
+
+    CreateTermRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          $ref: "#/components/schemas/Name"
+
+    TermResponse:
+      type: object
+      required:
+        - termId
+        - name
+      properties:
+        termId:
+          type: string
+          format: uuid
+          description: The ID of the term, which section imports name
+          example: "2c7d9e1f-4a5b-4c6d-8e7f-0a1b2c3d4e5f"
+        name:
+          $ref: "#/components/schemas/Name"
+
+    TermsResponse:
+      type: object
+      required:
+        - terms
+      properties:
+        terms:
+          type: array
+          description: The terms of the school, newest first
+          items:
+            $ref: "#/components/schemas/TermResponse"
+          example:
+            - termId: "2c7d9e1f-4a5b-4c6d-8e7f-0a1b2c3d4e5f"
+              name: "Semester 1, 2026-2027"
+
+    CreateRoundRequest:
+      type: object
+      required:
+        - termId
+        - name
+        - opensAt
+        - closesAt
+        - configurationVersionId
+      properties:
+        termId:
+          type: string
+          format: uuid
+          description: The term whose sections the round opens; fixed once the round exists
+          example: "2c7d9e1f-4a5b-4c6d-8e7f-0a1b2c3d4e5f"
+        name:
+          $ref: "#/components/schemas/Name"
+        opensAt:
+          $ref: "#/components/schemas/OpensAt"
+        closesAt:
+          $ref: "#/components/schemas/ClosesAt"
+        configurationVersionId:
+          $ref: "#/components/schemas/ConfigurationVersionId"
+
+    UpdateRoundRequest:
+      type: object
+      required:
+        - name
+        - opensAt
+        - closesAt
+        - configurationVersionId
+      properties:
+        name:
+          $ref: "#/components/schemas/Name"
+        opensAt:
+          $ref: "#/components/schemas/OpensAt"
+        closesAt:
+          $ref: "#/components/schemas/ClosesAt"
+        configurationVersionId:
+          $ref: "#/components/schemas/ConfigurationVersionId"
+
+    RoundResponse:
+      type: object
+      required:
+        - roundId
+        - termId
+        - name
+        - opensAt
+        - closesAt
+        - configurationVersionId
+        - studentList
+      properties:
+        roundId:
+          type: string
+          format: uuid
+          description: The ID of the round
+          example: "8e3a5c7d-1b2f-4d4e-9c6a-7f8e9d0c1b2a"
+        termId:
+          type: string
+          format: uuid
+          description: The term whose sections the round opens
+          example: "2c7d9e1f-4a5b-4c6d-8e7f-0a1b2c3d4e5f"
+        name:
+          $ref: "#/components/schemas/Name"
+        opensAt:
+          $ref: "#/components/schemas/OpensAt"
+        closesAt:
+          $ref: "#/components/schemas/ClosesAt"
+        configurationVersionId:
+          $ref: "#/components/schemas/ConfigurationVersionId"
+        studentList:
+          type: object
+          nullable: true
+          description: The current version of the student list, or `null` before the first import
+          allOf:
+            - $ref: "#/components/schemas/StudentListVersionResponse"
+          example:
+            studentListVersionId: "d1e2f3a4-b5c6-4d7e-8f9a-0b1c2d3e4f5a"
+            number: 3
+            studentCount: 4820
+            createdAt: "2027-01-08T03:20:00Z"
+
+    RoundsResponse:
+      type: object
+      required:
+        - rounds
+      properties:
+        rounds:
+          type: array
+          description: The rounds, latest opening first
+          items:
+            $ref: "#/components/schemas/RoundResponse"
+          example:
+            - roundId: "8e3a5c7d-1b2f-4d4e-9c6a-7f8e9d0c1b2a"
+              termId: "2c7d9e1f-4a5b-4c6d-8e7f-0a1b2c3d4e5f"
+              name: "Cohort K68"
+              opensAt: "2027-01-11T01:00:00Z"
+              closesAt: "2027-01-13T10:00:00Z"
+              configurationVersionId: "5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e"
+              studentList: null
+
+    OpensAt:
+      type: string
+      format: date-time
+      description: When the round opens, in UTC; from then the waiting room admits students
+      example: "2027-01-11T01:00:00Z"
+
+    ClosesAt:
+      type: string
+      format: date-time
+      description: When the round closes, in UTC, after `opensAt`
+      example: "2027-01-13T10:00:00Z"
+
+    ConfigurationVersionId:
+      type: string
+      format: uuid
+      description: The configuration version that the round applies, locked when it opens
+      example: "5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e"
+
+    EditStudentListRequest:
+      type: object
+      description: >
+        Names at least one student, and each student once across `students` and `removedStudentIds`. An edit that is
+        empty or names a student twice is an invalid request and creates no version.
+      required:
+        - basedOnVersionId
+        - students
+        - removedStudentIds
+      properties:
+        basedOnVersionId:
+          type: string
+          format: uuid
+          description: The current version of the list, which the edit changes
+          example: "d1e2f3a4-b5c6-4d7e-8f9a-0b1c2d3e4f5a"
+        students:
+          type: array
+          maxItems: 1000
+          description: Students to add, or whose groups and credit cap replace the ones on the list
+          items:
+            $ref: "#/components/schemas/ListedStudent"
+          example:
+            - studentId: "7f1c2a4e-3b5d-4e6f-8a9b-0c1d2e3f4a5b"
+              groups: ["K68", "CS"]
+              creditCap: 25
+        removedStudentIds:
+          type: array
+          maxItems: 1000
+          description: Students to remove; one who is not on the list changes nothing
+          items:
+            type: string
+            format: uuid
+          example:
+            - "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+
+    ListedStudent:
+      type: object
+      required:
+        - studentId
+        - groups
+        - creditCap
+      properties:
+        studentId:
+          type: string
+          format: uuid
+          description: The ID of the student, as in the student ticket; never a name or a student code (CORE-07)
+          example: "7f1c2a4e-3b5d-4e6f-8a9b-0c1d2e3f4a5b"
+        groups:
+          type: array
+          maxItems: 20
+          description: The groups of the student, such as a cohort and a programme, which sections can be open to
+          items:
+            type: string
+            pattern: '^[A-Za-z0-9._-]{1,32}$'
+          example:
+            - "K68"
+            - "CS"
+        creditCap:
+          type: integer
+          format: int32
+          nullable: true
+          minimum: 1
+          maximum: 100
+          description: The credits this student may register in the term, or `null` for the round's own cap
+          example: 25
+
+    StudentListVersionResponse:
+      type: object
+      required:
+        - studentListVersionId
+        - number
+        - studentCount
+        - createdAt
+      properties:
+        studentListVersionId:
+          type: string
+          format: uuid
+          description: The ID of the version, which outcomes record (CORE-06)
+          example: "d1e2f3a4-b5c6-4d7e-8f9a-0b1c2d3e4f5a"
+        number:
+          type: integer
+          format: int32
+          minimum: 1
+          description: The position of the version in the round's list history, for people
+          example: 3
+        studentCount:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 50000
+          description: How many students the version lists
+          example: 4820
+        createdAt:
+          type: string
+          format: date-time
+          description: When the version was created, in UTC
+          example: "2027-01-08T03:20:00Z"
+
+    ConfigurationSettings:
+      type: object
+      description: >
+        Every setting is required, so a saved version never depends on a default that changes later. The console
+        proposes values; the assumptions below are those of ADR-0017 and wait for a load test.
+      required:
+        - submissionMode
+        - dropsAllowed
+        - droppedSectionStaysClosed
+        - creditCap
+        - defaultSetKind
+        - setKinds
+        - admission
+      properties:
+        submissionMode:
+          type: string
+          enum:
+            - ONE_BY_ONE
+            - ALL_OR_NONE
+          description: >
+            `ONE_BY_ONE` registers each section of a submission that it can; `ALL_OR_NONE` registers every section or
+            none (ADR-0016)
+          example: ONE_BY_ONE
+        dropsAllowed:
+          type: boolean
+          description: Whether students may drop registered sections while the round is open
+          example: true
+        droppedSectionStaysClosed:
+          type: boolean
+          description: >
+            Whether a section a student dropped stays closed to that student; ignored when `dropsAllowed` is `false`
+          example: false
+        creditCap:
+          type: integer
+          format: int32
+          nullable: true
+          minimum: 1
+          maximum: 100
+          description: >
+            The credits a student may register in the term, or `null` for no cap; a student's own cap on the list
+            replaces it
+          example: 18
+        defaultSetKind:
+          $ref: "#/components/schemas/SetKind"
+        setKinds:
+          type: array
+          maxItems: 5000
+          description: The sets of sections whose kind differs from `defaultSetKind`, each set at most once
+          items:
+            $ref: "#/components/schemas/SetKindException"
+          example:
+            - setCode: "INT2204-SECTIONS"
+              kind: AT_MOST_ONE
+        admission:
+          $ref: "#/components/schemas/AdmissionSettings"
+      example:
+        submissionMode: ONE_BY_ONE
+        dropsAllowed: true
+        droppedSectionStaysClosed: false
+        creditCap: 18
+        defaultSetKind: ALL_TOGETHER
+        setKinds:
+          - setCode: "INT2204-SECTIONS"
+            kind: AT_MOST_ONE
+        admission:
+          maxInside: 3000
+          admittedPerSecond: 100
+          claimWindow: "PT2M"
+          admissionLength: "PT20M"
+          rejoinWait: "PT0S"
+
+    SetKind:
+      type: string
+      enum:
+        - ALL_TOGETHER
+        - AT_MOST_ONE
+      description: >
+        `ALL_TOGETHER`: the sections of a set are registered together or not at all, such as a course's component
+        classes. `AT_MOST_ONE`: a student registers at most one of them, such as one course's sections. Set codes
+        come from the section import into `seat-inventory-service`.
+      example: ALL_TOGETHER
+
+    SetKindException:
+      type: object
+      required:
+        - setCode
+        - kind
+      properties:
+        setCode:
+          type: string
+          minLength: 1
+          maxLength: 32
+          pattern: '\S'
+          description: The code of the set in the section import; not only spaces
+          example: "INT2204-SECTIONS"
+        kind:
+          $ref: "#/components/schemas/SetKind"
+
+    AdmissionSettings:
+      type: object
+      description: How the waiting room admits students into the round (ADR-0017)
+      required:
+        - maxInside
+        - admittedPerSecond
+        - claimWindow
+        - admissionLength
+        - rejoinWait
+      properties:
+        maxInside:
+          type: integer
+          format: int32
+          nullable: true
+          minimum: 1
+          maximum: 50000
+          description: The most students inside at once, up to the longest list, or `null` for no limit
+          example: 3000
+        admittedPerSecond:
+          type: integer
+          format: int32
+          nullable: true
+          minimum: 1
+          maximum: 50000
+          description: >
+            The most students admitted each second, up to the longest list, or `null` for no limit; without either
+            limit, a join admits at once
+          example: 100
+        claimWindow:
+          type: string
+          format: duration
+          description: >
+            How long an admitted student may take to collect the admission ticket before losing the turn, as an
+            ISO-8601 duration from `PT30S` to `PT30M`. Assumption: `PT2M` is a fair start.
+          example: "PT2M"
+        admissionLength:
+          type: string
+          format: duration
+          description: >
+            How long a collected admission ticket lasts, as an ISO-8601 duration from `PT1M` to `PT2H`. Assumption:
+            `PT20M` is a fair start.
+          example: "PT20M"
+        rejoinWait:
+          type: string
+          format: duration
+          description: >
+            How long after an admission ends a student waits before joining again, as an ISO-8601 duration from `PT0S`
+            to `PT1H`. Assumption: `PT0S`, no wait, is a fair start.
+          example: "PT0S"
+      example:
+        maxInside: 3000
+        admittedPerSecond: 100
+        claimWindow: "PT2M"
+        admissionLength: "PT20M"
+        rejoinWait: "PT0S"
+
+    SaveConfigurationVersionRequest:
+      type: object
+      required:
+        - name
+        - settings
+      properties:
+        name:
+          $ref: "#/components/schemas/Name"
+        settings:
+          $ref: "#/components/schemas/ConfigurationSettings"
+
+    ConfigurationVersionResponse:
+      type: object
+      required:
+        - configurationVersionId
+        - number
+        - name
+        - createdAt
+        - settings
+      properties:
+        configurationVersionId:
+          type: string
+          format: uuid
+          description: The ID of the version, which rounds use and outcomes record (CORE-06)
+          example: "5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e"
+        number:
+          type: integer
+          format: int32
+          minimum: 1
+          description: The position of the version in the school's configuration history, for people
+          example: 7
+        name:
+          $ref: "#/components/schemas/Name"
+        createdAt:
+          type: string
+          format: date-time
+          description: When the version was saved, in UTC
+          example: "2027-01-05T02:00:00Z"
+        settings:
+          $ref: "#/components/schemas/ConfigurationSettings"
+
+    ConfigurationVersionSummary:
+      type: object
+      required:
+        - configurationVersionId
+        - number
+        - name
+        - createdAt
+      properties:
+        configurationVersionId:
+          type: string
+          format: uuid
+          description: The ID of the version, which rounds use and outcomes record (CORE-06)
+          example: "5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e"
+        number:
+          type: integer
+          format: int32
+          minimum: 1
+          description: The position of the version in the history of the school, for people
+          example: 7
+        name:
+          $ref: "#/components/schemas/Name"
+        createdAt:
+          type: string
+          format: date-time
+          description: When the version was saved, in UTC
+          example: "2027-01-05T02:00:00Z"
+
+    ConfigurationVersionsResponse:
+      type: object
+      required:
+        - versions
+      properties:
+        versions:
+          type: array
+          description: The configuration versions of the school without their settings, newest first
+          items:
+            $ref: "#/components/schemas/ConfigurationVersionSummary"
+          example:
+            - configurationVersionId: "5b6c7d8e-9f0a-4b1c-8d2e-3f4a5b6c7d8e"
+              number: 7
+              name: "First round, 18 credits"
+              createdAt: "2027-01-05T02:00:00Z"
+
+    Origin:
+      type: string
+      maxLength: 261
+      pattern: '^(https://([a-z0-9-]+\.)+[a-z0-9-]+|http://localhost)(:[0-9]{1,5})?$'
+      description: >
+        A web origin as a browser sends it: scheme, lower-case host and any port that is not the default, with no path
+        and no wildcard. It is `https`, or `http://localhost` for development against the sandbox.
+      example: "https://dangky.example.edu.vn"
+
+    AddAllowedOriginRequest:
+      type: object
+      required:
+        - origin
+      properties:
+        origin:
+          $ref: "#/components/schemas/Origin"
+
+    AllowedOriginResponse:
+      type: object
+      required:
+        - originId
+        - origin
+        - addedAt
+      properties:
+        originId:
+          type: string
+          format: uuid
+          description: The ID of the allowed origin, to remove it
+          example: "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f"
+        origin:
+          $ref: "#/components/schemas/Origin"
+        addedAt:
+          type: string
+          format: date-time
+          description: When the school allowed it, in UTC
+          example: "2027-01-04T07:45:00Z"
+
+    AllowedOriginsResponse:
+      type: object
+      required:
+        - origins
+      properties:
+        origins:
+          type: array
+          description: The origins the school allows, oldest first
+          items:
+            $ref: "#/components/schemas/AllowedOriginResponse"
+          example:
+            - originId: "c3d4e5f6-a7b8-4c9d-8e0f-1a2b3c4d5e6f"
+              origin: "https://dangky.example.edu.vn"
+              addedAt: "2027-01-04T07:45:00Z"
