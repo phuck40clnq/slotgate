@@ -45,6 +45,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/seat-inventory/sections/{sectionId}/cancellation": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Cancel a section of a term and remove its registrations
+         * @description Marks the section cancelled for good, removes every registration in it, whether a student or the school made it, and gives the seats back. The section stays in the lists, with `cancelledAt`, and leaves its sets; a set left with one section has no effect any more, and only the other sets of that section, if any, still bind it. The administrator names in `setCodes` the sets to remove with it: a student registered in the cancelled section then also loses their registrations in the other sections of those sets, and no other student loses any. This service does not look up whether the sections of a set go together, because a round's configuration says so (ADR-0015). A student registered in two sections of a set that nobody names keeps the other one. It works before the first round of the term and between two rounds, never while one is open, and applies in one transaction. A removal is not a drop of the student, who may register in a section removed with a set in a later round, also when that round keeps dropped sections closed. Repeating the request, also concurrently or as a retry after a lost response, changes nothing more: for a section already cancelled, the answer is the first cancellation, before `setCodes` is compared with any set and before an open round is looked for.
+         */
+        readonly post: operations["cancelSection"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/seat-inventory/sections/{sectionId}/holds": {
         readonly parameters: {
             readonly query?: never;
@@ -171,7 +191,7 @@ export interface paths {
         };
         /**
          * List the registrations of the calling student in a term, ordered by section code
-         * @description Lists every registration of the student in the term that is not dropped, made in any of its rounds or by the school before opening. A dropped registration leaves the list.
+         * @description Lists every registration of the student in the term that is neither dropped nor removed, made in any of its rounds or by the school before opening. A registration leaves the list when the student drops it or when the school cancels a section and removes it.
          */
         readonly get: operations["listStudentRegistrations"];
         readonly put?: never;
@@ -216,7 +236,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Open or change the sections of a term from a CSV file
-         * @description A row whose code is new in the term opens a section; a row with a known code changes that section. A section that the file leaves out stays as it is. The file is checked whole and applied in one transaction, or not at all. While a round of the term is open, rows may open sections and change titles and capacities, but not the course code, the credits or the allowed groups of a section: a registered student keeps the course they chose, and every student of a round is decided under the same rules. Seats added go to the next submissions. Repeating the request, also as a retry after a lost response, changes nothing more; concurrent imports into one term are applied one after the other.
+         * @description A row whose code is new in the term opens a section; a row with a known code changes that section. A section that the file leaves out stays as it is. A cancelled section keeps its code and is never opened again, so a row with its code is wrong, and the school gives a new section another code. The file is checked whole and applied in one transaction, or not at all. While a round of the term is open, rows may open sections and change titles and capacities, but not the course code, the credits or the allowed groups of a section: a registered student keeps the course they chose, and every student of a round is decided under the same rules. Seats added go to the next submissions. Repeating the request, also as a retry after a lost response, changes nothing more; concurrent imports into one term are applied one after the other.
          */
         readonly post: operations["importSections"];
         readonly delete?: never;
@@ -236,7 +256,7 @@ export interface paths {
         readonly put?: never;
         /**
          * Replace the section sets of a term from a CSV file
-         * @description The file replaces every set of the term, so a set that it leaves out no longer exists; a file with only the header removes them all. Whether the sections of a set go together or exclude each other comes from the round's configuration version, by set code (ADR-0015). The file is checked whole and applied in one transaction, or not at all, and never while a round of the term is open. Repeating the request, also as a retry after a lost response, changes nothing more; of concurrent imports into one term, the last one applied wins.
+         * @description The file replaces every set of the term, so a set that it leaves out no longer exists; a file with only the header removes them all. A set of one section has no effect, as if it did not exist. Whether the sections of a set go together or exclude each other comes from the round's configuration version, by set code (ADR-0015). The file is checked whole and applied in one transaction, or not at all, and never while a round of the term is open. Repeating the request, also as a retry after a lost response, changes nothing more; of concurrent imports into one term, the last one applied wins.
          */
         readonly post: operations["importSectionSets"];
         readonly delete?: never;
@@ -312,7 +332,7 @@ export interface components {
             readonly capacity: number;
             /**
              * Format: int32
-             * @description The capacity minus the seats of held and confirmed holds and of registrations not dropped. A hold that expired keeps its seat until the sweep gives it back.
+             * @description The capacity minus the seats of held and confirmed holds and of registrations neither dropped nor removed, and 0 once the section is cancelled. A hold that expired keeps its seat until the sweep gives it back.
              * @example 42
              */
             readonly seatsLeft: number;
@@ -333,6 +353,12 @@ export interface components {
              * @example 3
              */
             readonly credits?: number;
+            /**
+             * Format: date-time
+             * @description When the school cancelled the section, in UTC, absent while it is not cancelled
+             * @example 2026-12-23T03:00:00Z
+             */
+            readonly cancelledAt?: string;
         };
         readonly SectionsResponse: {
             /**
@@ -395,6 +421,48 @@ export interface components {
              * @example 0
              */
             readonly unchangedCount: number;
+        };
+        readonly SectionCancellationRequest: {
+            /**
+             * @description The codes of the sets to remove with the section, each a set that the section is in. An empty list removes only the registrations of the section itself. Assumption: no section is in more than 100 sets.
+             * @example [
+             *       "SIM101-1-CLASSES"
+             *     ]
+             */
+            readonly setCodes: readonly string[];
+        };
+        readonly SectionCancellationResponse: {
+            /**
+             * Format: uuid
+             * @description The ID of the cancelled section
+             * @example 6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13
+             */
+            readonly sectionId: string;
+            /**
+             * Format: date-time
+             * @description When the section was cancelled, in UTC
+             * @example 2026-12-23T03:00:00Z
+             */
+            readonly cancelledAt: string;
+            /**
+             * @description The codes of the sets removed with the section, as the first request named them
+             * @example [
+             *       "SIM101-1-CLASSES"
+             *     ]
+             */
+            readonly setCodes: readonly string[];
+            /**
+             * Format: int32
+             * @description How many registrations in the section were removed
+             * @example 12
+             */
+            readonly removedCount: number;
+            /**
+             * Format: int32
+             * @description How many registrations in other sections of the named sets were removed
+             * @example 11
+             */
+            readonly removedInSetsCount: number;
         };
         readonly SectionSetImportResponse: {
             /**
@@ -593,6 +661,7 @@ export interface components {
              * @description `REGISTERED` when the student is registered in the section, by this submission or an earlier one.
              *     Otherwise the error code that rejected the section, which took no seat:
              *     - `SECTION_NOT_FOUND`: no section of the round's term has this ID.
+             *     - `SECTION_CANCELLED`: the school cancelled the section.
              *     - `STUDENT_NOT_IN_ALLOWED_GROUP`: the section is open to some groups only, and the round's student list puts
              *       the student in none of them.
              *     - `SECTION_FULL`: the section has no seat left.
@@ -609,7 +678,7 @@ export interface components {
              * @example REGISTERED
              * @enum {string}
              */
-            readonly outcome: "REGISTERED" | "SECTION_NOT_FOUND" | "STUDENT_NOT_IN_ALLOWED_GROUP" | "SECTION_FULL" | "OTHER_SECTION_FAILED" | "CREDIT_CAP_EXCEEDED" | "SET_LIMIT_EXCEEDED" | "SET_CHOICE_REQUIRED" | "SECTION_CLOSED_AFTER_DROP";
+            readonly outcome: "REGISTERED" | "SECTION_NOT_FOUND" | "SECTION_CANCELLED" | "STUDENT_NOT_IN_ALLOWED_GROUP" | "SECTION_FULL" | "OTHER_SECTION_FAILED" | "CREDIT_CAP_EXCEEDED" | "SET_LIMIT_EXCEEDED" | "SET_CHOICE_REQUIRED" | "SECTION_CLOSED_AFTER_DROP";
             /**
              * Format: uuid
              * @description The ID of the registration, present only when the outcome is `REGISTERED`
@@ -625,7 +694,7 @@ export interface components {
         };
         readonly StudentRegistrationsResponse: {
             /**
-             * @description The registrations of the student in the term that are not dropped, ordered by section code
+             * @description The registrations of the student in the term that are neither dropped nor removed, ordered by section code
              * @example [
              *       {
              *         "registrationId": "8e7d6c5b-4a39-4b28-9c17-0f1e2d3c4b5a",
@@ -1022,6 +1091,75 @@ export interface operations {
             readonly 401: components["responses"]["Unauthorized"];
             /** @description No section of the caller's tenant has this ID (`SECTION_NOT_FOUND`). A section of another tenant gets the same answer. */
             readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            readonly 500: components["responses"]["InternalError"];
+            readonly 502: components["responses"]["BadGateway"];
+            readonly 503: components["responses"]["ServiceUnavailable"];
+            readonly 504: components["responses"]["GatewayTimeout"];
+        };
+    };
+    readonly cancelSection: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /**
+                 * @description The ID of the caller's tenant, which the gateway sets to the `tenant` claim of the verified token, replacing any value the client sent, as it does for `X-Internal-User-Id` (API-16). A service sets the tenant of each transaction from this header, so a request reaches only that tenant's data (CORE-11, CORE-12, ADR-0015).
+                 * @example 4b8e2f1c-6a3d-4c7e-9f0b-1d2a3c4e5f60
+                 */
+                readonly "X-Internal-Tenant-Id": components["parameters"]["InternalTenantId"];
+            };
+            readonly path: {
+                /**
+                 * @description The ID of the section
+                 * @example 6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13
+                 */
+                readonly sectionId: components["parameters"]["SectionId"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["SectionCancellationRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description Section cancelled, by this request or an earlier one */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SectionCancellationResponse"];
+                };
+            };
+            /** @description The request breaks this contract, such as a missing `setCodes`, or names a set that the section is not in (`INVALID_REQUEST`) */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            readonly 401: components["responses"]["AdministratorUnauthorized"];
+            readonly 403: components["responses"]["AdministratorForbidden"];
+            /** @description No term of the school has a section with this ID (`SECTION_NOT_FOUND`); a section opened without a term gets the same answer */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A round of the term is open (`TERM_HAS_OPEN_ROUND`) */
+            readonly 409: {
                 headers: {
                     readonly [name: string]: unknown;
                 };
