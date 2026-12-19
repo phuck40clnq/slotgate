@@ -1,6 +1,8 @@
 package com.example.auth.adapter.system;
 
+import java.math.BigInteger;
 import java.security.interfaces.RSAPublicKey;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -28,15 +30,18 @@ public final class JwksMapper {
             "kid", key.keyId(),
             "use", key.usage(),     // "sig"
             "alg", key.algorithm(), // "RS256"
-            "n", base64Url(rsa.getModulus().toByteArray()),
-            "e", base64Url(rsa.getPublicExponent().toByteArray())
+            "n", base64Url(rsa.getModulus()),
+            "e", base64Url(rsa.getPublicExponent())
         );
     }
 
-    private static String base64Url(byte[] bytes) {
+    // RFC 7518 section 6.3.1.1 allows no leading zero byte, which BigInteger adds as a sign when the top bit is set.
+    private static String base64Url(BigInteger value) {
+        byte[] bytes = value.toByteArray();
+        int start = bytes[0] == 0 ? 1 : 0;
         return Base64.getUrlEncoder()
             .withoutPadding()
-            .encodeToString(bytes);
+            .encodeToString(Arrays.copyOfRange(bytes, start, bytes.length));
     }
 
 }
