@@ -11,12 +11,15 @@ export interface paths {
             readonly path?: never;
             readonly cookie?: never;
         };
-        /** List every section with the seats left, ordered by code */
+        /**
+         * List the sections of the caller's tenant with the seats left, ordered by code
+         * @description The tenant comes only from the verified token, never from the query, so a student never sees a section of another tenant (CORE-11). With `termId` it lists only the sections of that term, and a term without sections, or of another tenant, gives an empty list.
+         */
         readonly get: operations["listSections"];
         readonly put?: never;
         /**
-         * Open a section with a code, a title and a fixed number of seats
-         * @description Called from inside the platform, never through the gateway, which answers a student token with `403` (`GATEWAY_403`). It declares no security scheme, because no caller of it has a credential yet. A second request with the same code, also a concurrent one or a retry after a lost response, opens nothing and gets `409`.
+         * Open a section of a tenant with a code, a title and a fixed number of seats
+         * @description Called from inside the platform, never through the gateway, which answers a student token with `403` (`GATEWAY_403`). It declares no security scheme, because no caller of it has a credential yet. The caller itself names the tenant in `X-Internal-Tenant-Id`, and only students of that tenant see the section. A second request with the same tenant and code, also a concurrent one or a retry after a lost response, opens nothing and gets `409`.
          */
         readonly post: operations["openSection"];
         readonly delete?: never;
@@ -32,7 +35,7 @@ export interface paths {
             readonly path?: never;
             readonly cookie?: never;
         };
-        /** Read a section and the seats left */
+        /** Read a section of the caller's tenant and the seats left */
         readonly get: operations["getSection"];
         readonly put?: never;
         readonly post?: never;
@@ -108,7 +111,7 @@ export interface components {
     schemas: {
         readonly OpenSectionRequest: {
             /**
-             * @description Unique among all sections, for example a course code and a group number; not only spaces
+             * @description Unique among the sections this operation opened for the tenant, for example a course code and a group number; not only spaces
              * @example SIM101 1
              */
             readonly code: string;
@@ -156,7 +159,7 @@ export interface components {
         };
         readonly SectionsResponse: {
             /**
-             * @description Every section, ordered by code
+             * @description The sections found, ordered by code
              * @example [
              *       {
              *         "sectionId": "6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13",
@@ -344,10 +347,20 @@ export interface components {
          */
         readonly SectionId: string;
         /**
+         * @description The ID of a term, to list only its sections. Without it, the list holds the sections of every term and those opened without a term.
+         * @example a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
+         */
+        readonly TermFilter: string;
+        /**
          * @description The ID of a hold of the calling student in this section
          * @example b2d4e6f8-1a3c-4e5f-8a7b-9c0d1e2f3a4b
          */
         readonly HoldId: string;
+        /**
+         * @description The ID of the caller's tenant, which the gateway sets to the `tenant` claim of the verified token, replacing any value the client sent, as it does for `X-Internal-User-Id` (API-16). A service sets the tenant of each transaction from this header, so a request reaches only that tenant's data (CORE-11, CORE-12, ADR-0015).
+         * @example 4b8e2f1c-6a3d-4c7e-9f0b-1d2a3c4e5f60
+         */
+        readonly InternalTenantId: string;
         /**
          * @description The ID of the caller, which the gateway sets to the `sub` of the verified token, replacing any value the client sent (API-16). A service trusts the caller only from this header (CORE-12).
          * @example 00000000-0000-0000-0000-00000000000a
@@ -362,8 +375,20 @@ export type $defs = Record<string, never>;
 export interface operations {
     readonly listSections: {
         readonly parameters: {
-            readonly query?: never;
-            readonly header?: never;
+            readonly query?: {
+                /**
+                 * @description The ID of a term, to list only its sections. Without it, the list holds the sections of every term and those opened without a term.
+                 * @example a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
+                 */
+                readonly termId?: components["parameters"]["TermFilter"];
+            };
+            readonly header: {
+                /**
+                 * @description The ID of the caller's tenant, which the gateway sets to the `tenant` claim of the verified token, replacing any value the client sent, as it does for `X-Internal-User-Id` (API-16). A service sets the tenant of each transaction from this header, so a request reaches only that tenant's data (CORE-11, CORE-12, ADR-0015).
+                 * @example 4b8e2f1c-6a3d-4c7e-9f0b-1d2a3c4e5f60
+                 */
+                readonly "X-Internal-Tenant-Id": components["parameters"]["InternalTenantId"];
+            };
             readonly path?: never;
             readonly cookie?: never;
         };
@@ -378,6 +403,7 @@ export interface operations {
                     readonly "application/json": components["schemas"]["SectionsResponse"];
                 };
             };
+            readonly 400: components["responses"]["InvalidRequest"];
             readonly 401: components["responses"]["Unauthorized"];
             readonly 500: components["responses"]["InternalError"];
             readonly 502: components["responses"]["BadGateway"];
@@ -388,7 +414,13 @@ export interface operations {
     readonly openSection: {
         readonly parameters: {
             readonly query?: never;
-            readonly header?: never;
+            readonly header: {
+                /**
+                 * @description The ID of the caller's tenant, which the gateway sets to the `tenant` claim of the verified token, replacing any value the client sent, as it does for `X-Internal-User-Id` (API-16). A service sets the tenant of each transaction from this header, so a request reaches only that tenant's data (CORE-11, CORE-12, ADR-0015).
+                 * @example 4b8e2f1c-6a3d-4c7e-9f0b-1d2a3c4e5f60
+                 */
+                readonly "X-Internal-Tenant-Id": components["parameters"]["InternalTenantId"];
+            };
             readonly path?: never;
             readonly cookie?: never;
         };
@@ -408,7 +440,7 @@ export interface operations {
                 };
             };
             readonly 400: components["responses"]["InvalidRequest"];
-            /** @description Another section already has this code (`SECTION_CODE_TAKEN`) */
+            /** @description This operation already opened a section with this code for the tenant (`SECTION_CODE_TAKEN`). Another tenant may use the same code. */
             readonly 409: {
                 headers: {
                     readonly [name: string]: unknown;
@@ -440,7 +472,13 @@ export interface operations {
     readonly getSection: {
         readonly parameters: {
             readonly query?: never;
-            readonly header?: never;
+            readonly header: {
+                /**
+                 * @description The ID of the caller's tenant, which the gateway sets to the `tenant` claim of the verified token, replacing any value the client sent, as it does for `X-Internal-User-Id` (API-16). A service sets the tenant of each transaction from this header, so a request reaches only that tenant's data (CORE-11, CORE-12, ADR-0015).
+                 * @example 4b8e2f1c-6a3d-4c7e-9f0b-1d2a3c4e5f60
+                 */
+                readonly "X-Internal-Tenant-Id": components["parameters"]["InternalTenantId"];
+            };
             readonly path: {
                 /**
                  * @description The ID of the section
@@ -463,7 +501,15 @@ export interface operations {
             };
             readonly 400: components["responses"]["InvalidRequest"];
             readonly 401: components["responses"]["Unauthorized"];
-            readonly 404: components["responses"]["SectionNotFound"];
+            /** @description No section of the caller's tenant has this ID (`SECTION_NOT_FOUND`). A section of another tenant gets the same answer. */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             readonly 500: components["responses"]["InternalError"];
             readonly 502: components["responses"]["BadGateway"];
             readonly 503: components["responses"]["ServiceUnavailable"];
