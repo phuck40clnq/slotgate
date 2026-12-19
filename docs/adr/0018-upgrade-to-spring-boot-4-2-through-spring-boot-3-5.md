@@ -64,8 +64,9 @@ Starters:
 - Merge both before the code of `tenant-service`, `waiting-room-service` and ADR-0013.
 - ADR-0013 keeps its decision: `spring-boot-starter-opentelemetry` 4.2.1 depends on the two libraries it chose. Its code uses the 4.x names:
   - `management.opentelemetry.tracing.export.otlp.endpoint`, still without default;
-  - `management.tracing.export.enabled`, which still decides whether "to export and propagate traces", so the warning of ADR-0013 applies to it;
+  - `management.tracing.export.enabled`, which still decides whether "to export and propagate traces", so ADR-0013's warning applies to it;
   - sampling and Kafka observation keep their names and defaults.
+- ADR-0013's code excludes `micrometer-registry-otlp` from the OpenTelemetry starter in Maven, so metrics go only through Prometheus. If tests fail without it, stop and ask the project owner.
 
 ## Consequences
 
@@ -78,7 +79,7 @@ Negative:
 - Every `pom.xml` changes twice, and branches open at each step must rebase.
 - Until the second step merges, the services run on 3.5, which gets no public fix.
 - 4.2.0 is a month old.
-- The OpenTelemetry starter also brings `micrometer-registry-otlp`, which ADR-0013 did not choose.
+- The services run the OpenTelemetry starter without a library it declares, `micrometer-registry-otlp`.
 - `TestRestTemplate` warns until its pull request.
 - The first pull request updates `platform/java/README.md`, which lists both pins. The second updates `docs/standards/java.md`, whose introduction names Spring Boot 3 and whose JAVA-48 names JUnit 5.
 - Assumption: `archunit-junit5` 1.5.1 runs on JUnit Platform 6. The architecture tests show it; otherwise they call ArchUnit from plain JUnit tests.
