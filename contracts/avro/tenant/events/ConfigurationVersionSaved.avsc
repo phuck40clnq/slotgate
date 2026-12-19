@@ -1,0 +1,117 @@
+{
+  "type": "record",
+  "name": "ConfigurationVersionSaved",
+  "namespace": "com.example.tenant.events",
+  "doc": "A configuration version was saved. On tenant-configuration-events, keyed by configurationVersionId.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": "string",
+      "doc": "The UUID of this event"
+    },
+    {
+      "name": "occurredAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "When the version was saved, in UTC"
+    },
+    {
+      "name": "tenantId",
+      "type": "string",
+      "doc": "The UUID of the tenant the version belongs to"
+    },
+    {
+      "name": "configurationVersionId",
+      "type": "string",
+      "doc": "The UUID of the version, which rounds and outcomes name"
+    },
+    {
+      "name": "submissionMode",
+      "type": {
+        "type": "enum",
+        "name": "SubmissionMode",
+        "doc": "ONE_BY_ONE registers each section it can; ALL_OR_NONE registers every section or none",
+        "symbols": ["ONE_BY_ONE", "ALL_OR_NONE"]
+      },
+      "doc": "How a submission with several sections ends"
+    },
+    {
+      "name": "dropsAllowed",
+      "type": "boolean",
+      "doc": "Whether students may drop registered sections while the round is open"
+    },
+    {
+      "name": "droppedSectionStaysClosed",
+      "type": "boolean",
+      "doc": "Whether a dropped section stays closed to that student; without meaning when drops are not allowed"
+    },
+    {
+      "name": "creditCap",
+      "type": ["null", "int"],
+      "default": null,
+      "doc": "The credit cap for the term, unless the student list sets another; null means no cap"
+    },
+    {
+      "name": "defaultSetKind",
+      "type": {
+        "type": "enum",
+        "name": "SetKind",
+        "doc": "ALL_TOGETHER registers all sections of a set or none; AT_MOST_ONE registers at most one",
+        "symbols": ["ALL_TOGETHER", "AT_MOST_ONE"]
+      },
+      "doc": "The kind of every set of sections that setKinds does not name"
+    },
+    {
+      "name": "setKinds",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "SetKindException",
+          "fields": [
+            {
+              "name": "setCode",
+              "type": "string",
+              "doc": "The code of the set in the section import"
+            },
+            {
+              "name": "kind",
+              "type": "SetKind",
+              "doc": "The kind of this set"
+            }
+          ]
+        }
+      },
+      "doc": "The sets whose kind differs from defaultSetKind, each at most once"
+    },
+    {
+      "name": "maxInside",
+      "type": ["null", "int"],
+      "default": null,
+      "doc": "The most students the waiting room lets inside at once; null means no limit"
+    },
+    {
+      "name": "admittedPerSecond",
+      "type": ["null", "int"],
+      "default": null,
+      "doc": "The most students the waiting room admits each second; null means no limit"
+    },
+    {
+      "name": "claimWindowSeconds",
+      "type": "int",
+      "doc": "The seconds an admitted student has to collect the admission ticket before losing the turn"
+    },
+    {
+      "name": "admissionLengthSeconds",
+      "type": "int",
+      "doc": "The seconds a collected admission ticket lasts"
+    },
+    {
+      "name": "rejoinWaitSeconds",
+      "type": "int",
+      "doc": "The seconds a student waits after an admission ends before joining again; 0 means no wait"
+    }
+  ]
+}

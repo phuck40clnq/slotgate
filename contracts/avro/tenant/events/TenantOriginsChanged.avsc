@@ -1,0 +1,34 @@
+{
+  "type": "record",
+  "name": "TenantOriginsChanged",
+  "namespace": "com.example.tenant.events",
+  "doc": "A school added or removed an allowed web origin. Published on tenant-tenant-events, keyed by tenantId.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": "string",
+      "doc": "The UUID of this event"
+    },
+    {
+      "name": "occurredAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "When the origins changed, in UTC"
+    },
+    {
+      "name": "tenantId",
+      "type": "string",
+      "doc": "The UUID of the tenant"
+    },
+    {
+      "name": "origins",
+      "type": {
+        "type": "array",
+        "items": "string"
+      },
+      "doc": "Every origin the tenant allowed after the change, possibly none, such as https://dangky.example.edu.vn"
+    }
+  ]
+}

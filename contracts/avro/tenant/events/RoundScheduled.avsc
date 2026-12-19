@@ -1,0 +1,57 @@
+{
+  "type": "record",
+  "name": "RoundScheduled",
+  "namespace": "com.example.tenant.events",
+  "doc": "A round was scheduled or changed, with its whole schedule. On tenant-round-events, keyed by roundId.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": "string",
+      "doc": "The UUID of this event"
+    },
+    {
+      "name": "occurredAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "When the round was scheduled or changed, in UTC"
+    },
+    {
+      "name": "tenantId",
+      "type": "string",
+      "doc": "The UUID of the tenant the round belongs to"
+    },
+    {
+      "name": "roundId",
+      "type": "string",
+      "doc": "The UUID of the round"
+    },
+    {
+      "name": "termId",
+      "type": "string",
+      "doc": "The UUID of the term whose sections the round opens"
+    },
+    {
+      "name": "opensAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "When the round opens, in UTC"
+    },
+    {
+      "name": "closesAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "When the round closes, in UTC"
+    },
+    {
+      "name": "configurationVersionId",
+      "type": "string",
+      "doc": "The UUID of the configuration version the round applies, which no longer changes once the round opens"
+    }
+  ]
+}

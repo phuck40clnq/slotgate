@@ -1,0 +1,78 @@
+{
+  "type": "record",
+  "name": "StudentListBatchImported",
+  "namespace": "com.example.tenant.events",
+  "doc": "One batch of an imported student list. Published on tenant-student-list-events, keyed by roundId.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": "string",
+      "doc": "The UUID of this event, one per batch"
+    },
+    {
+      "name": "occurredAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "When the list was imported, in UTC, the same for every batch"
+    },
+    {
+      "name": "tenantId",
+      "type": "string",
+      "doc": "The UUID of the tenant the round belongs to"
+    },
+    {
+      "name": "roundId",
+      "type": "string",
+      "doc": "The UUID of the round the list is for"
+    },
+    {
+      "name": "studentListVersionId",
+      "type": "string",
+      "doc": "The UUID of the version the import created, which replaces every earlier version of the round"
+    },
+    {
+      "name": "batchNumber",
+      "type": "int",
+      "doc": "The position of this batch in the version, from 1 to batchCount"
+    },
+    {
+      "name": "batchCount",
+      "type": "int",
+      "doc": "How many batches the version has, at least 1; a consumer applies the version once it has all of them"
+    },
+    {
+      "name": "students",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "ImportedStudent",
+          "fields": [
+            {
+              "name": "studentId",
+              "type": "string",
+              "doc": "The UUID of the student, as in the student ticket, never a name or a student code"
+            },
+            {
+              "name": "groups",
+              "type": {
+                "type": "array",
+                "items": "string"
+              },
+              "doc": "The codes of the student's groups, such as a cohort and a programme"
+            },
+            {
+              "name": "creditCap",
+              "type": ["null", "int"],
+              "default": null,
+              "doc": "The student's own credit cap; null means the cap of the round's configuration"
+            }
+          ]
+        }
+      },
+      "doc": "At most 500 students of the list, each student in one batch only"
+    }
+  ]
+}
