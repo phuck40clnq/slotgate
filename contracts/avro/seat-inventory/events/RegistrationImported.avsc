@@ -1,0 +1,36 @@
+{
+  "type": "record",
+  "name": "RegistrationImported",
+  "namespace": "com.example.seatinventory.events",
+  "doc": "An import registered a student. Published on seat-inventory-registration-events, keyed by studentId.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": "string",
+      "doc": "The UUID of this event, by which a consumer applies it once"
+    },
+    {
+      "name": "occurredAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "When the student was registered, in UTC"
+    },
+    {
+      "name": "tenantId",
+      "type": "string",
+      "doc": "The UUID of the tenant whose administrator imported the registration"
+    },
+    {
+      "name": "studentId",
+      "type": "string",
+      "doc": "The UUID of the student, the sub of the student ticket"
+    },
+    {
+      "name": "sectionId",
+      "type": "string",
+      "doc": "The UUID of the section the student was registered in"
+    }
+  ]
+}
