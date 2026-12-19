@@ -11,7 +11,7 @@ export function Layout() {
           Trường Demo
         </Link>
         <nav aria-label="Chính">
-          <Link to="/">Danh sách lớp</Link>
+          <Link to="/">Danh sách lớp</Link> <Link to="/registrations">Kết quả đăng ký</Link>
         </nav>
         <SignedInStudent />
       </header>
