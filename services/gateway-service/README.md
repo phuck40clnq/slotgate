@@ -55,6 +55,8 @@ The integration tests start the gateway on a random port, with stand-ins for `au
 - `RequestIdFilterIT`: the service and the client receive the request ID, and a token error and an unreachable service name it as `traceId`
 - `CorsConfigIT`: a preflight passes from an origin in `CORS_ALLOWED_ORIGINS` and gets `403` from any other, and a forwarded response exposes the `Date` of the service
 
+`ServerPortIT` starts the gateway without a web server or the `local` profile, and checks that it takes its port from `PORT`.
+
 `CorsPropertiesTest`, a unit test, checks which values of `CORS_ALLOWED_ORIGINS` the gateway accepts.
 
 ## Details
