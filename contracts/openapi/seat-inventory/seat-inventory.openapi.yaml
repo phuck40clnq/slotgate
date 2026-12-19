@@ -3,8 +3,9 @@ info:
   title: Seat Inventory API
   version: 1.0.0
   description: >
-    Sections and their seats. Students reach it through the gateway only, at `/api/seat-inventory` instead of
-    `/api/v1/seat-inventory`, so their operations also list the errors that the gateway answers itself.
+    Sections, their seats, and the registrations of students in them. Students reach it through the gateway only,
+    at `/api/seat-inventory` instead of `/api/v1/seat-inventory`, so their operations also list the errors that the
+    gateway answers itself.
 
 paths:
   /api/v1/seat-inventory/sections:
@@ -128,7 +129,9 @@ paths:
     post:
       operationId: reserveSeat
       summary: Hold one seat in a section for the calling student
+      deprecated: true
       description: >
+        Deprecated: `submitSections` replaces holds (ADR-0016), and this operation goes with the code that holds seats.
         Holds never exceed the capacity of the section, including under concurrent requests.
         A student has at most one held or confirmed seat per section: repeating the request, also concurrently or
         as a retry after a lost response, returns the hold the student already has. A new hold expires at
@@ -176,7 +179,9 @@ paths:
     post:
       operationId: confirmSeatHold
       summary: Confirm a seat hold of the calling student before it expires
+      deprecated: true
       description: >
+        Deprecated: `submitSections` replaces holds (ADR-0016), and this operation goes with the code that holds seats.
         A confirmed hold keeps its seat and no longer expires. Repeating the request, also concurrently or as a
         retry after a lost response, returns the confirmed hold.
       security:
@@ -286,7 +291,9 @@ paths:
     get:
       operationId: listStudentHolds
       summary: List the current holds of the calling student with their section, ordered by section code
+      deprecated: true
       description: >
+        Deprecated: `listStudentRegistrations` replaces it (ADR-0016), and it goes with the code that holds seats.
         A hold is current while it is confirmed, or held and before its `expiresAt`. A held hold leaves the list
         once its `expiresAt` passes, even before its seat goes back to the section, since it can no longer be
         confirmed.
@@ -314,6 +321,151 @@ paths:
         "504":
           $ref: "#/components/responses/GatewayTimeout"
 
+  /api/v1/seat-inventory/me/submissions:
+    post:
+      operationId: submitSections
+      summary: Register the calling student in the sections chosen for a round
+      description: >
+        Decides every chosen section at once, under the round's configuration version and student list version, and
+        answers with one outcome per section. Before any seat is taken, a new section that is not open to the
+        student's groups is rejected, a breach of the credit cap rejects every new section, and a breach of a set that
+        allows at most one section rejects that set's new sections. The cap and the sets count the student's
+        registrations in the term, each section once. Seats are then claimed in ascending section ID.
+        When the round registers one by one, each section is decided alone. When it registers all or none, one
+        rejected section rejects every new section, and the sections of a set that go together are always decided
+        together. A section the student is already registered in returns that registration unchanged, so repeating
+        the request, also concurrently or as a retry after a lost response, keeps every section it registered. A
+        rejected section may be registered by a later request, once a seat is free. The gateway forwards the request
+        only with a valid admission ticket of the student, and the ticket must be for the round submitted in.
+      security:
+        - studentToken: []
+          admissionTicket: []
+      parameters:
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalUserId"
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalAdmissionRoundId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmissionRequest"
+      responses:
+        "200":
+          description: Submission decided, with one outcome per section sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmissionResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: >
+            The gateway found no valid admission ticket of the student, or the ticket is for another round than
+            `roundId` (`ADMISSION_REQUIRED`), or the student is not in the round's student list
+            (`STUDENT_NOT_IN_ROUND`)
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "404":
+          $ref: "#/components/responses/RoundNotFound"
+        "409":
+          $ref: "#/components/responses/RoundNotOpen"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /api/v1/seat-inventory/me/registrations:
+    get:
+      operationId: listStudentRegistrations
+      summary: List the registrations of the calling student in a term, ordered by section code
+      description: >
+        Lists every registration of the student in the term that is not dropped, made in any of its rounds or by the
+        school before opening. A dropped registration leaves the list.
+      security:
+        - studentToken: []
+      parameters:
+        - $ref: "#/components/parameters/TermId"
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalUserId"
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+      responses:
+        "200":
+          description: Registrations found, possibly none
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentRegistrationsResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /api/v1/seat-inventory/me/registrations/{registrationId}:
+    delete:
+      operationId: dropRegistration
+      summary: Drop a registration of the calling student and give its seat back
+      description: >
+        Marks the registration dropped and gives its seat back to the section in one transaction, so a later
+        submission may take it. The round's configuration decides whether drops are allowed, and whether the student
+        may register in the section again. Repeating the request, also concurrently or as a retry after a lost
+        response, finds the registration dropped and answers `204` without giving back a second seat.
+      security:
+        - studentToken: []
+      parameters:
+        - $ref: "#/components/parameters/RegistrationId"
+        - $ref: "#/components/parameters/RoundId"
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalUserId"
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+      responses:
+        "204":
+          description: Registration dropped, by this request or an earlier one
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: >
+            The round allows no drops (`DROPS_NOT_ALLOWED`), or the student is not in the round's student list
+            (`STUDENT_NOT_IN_ROUND`)
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "404":
+          description: >
+            No round of the tenant has this ID (`ROUND_NOT_FOUND`), or no registration of the calling student in the
+            round's term has this ID (`REGISTRATION_NOT_FOUND`)
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "409":
+          $ref: "#/components/responses/RoundNotOpen"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
 components:
   securitySchemes:
     studentToken:
@@ -323,6 +475,8 @@ components:
       description: >
         A student's token, signed by `auth-service`. The gateway verifies it and passes its `sub` in
         `X-Internal-User-Id`, the only place this service reads the caller from; the service does not check the token.
+    admissionTicket:
+      $ref: "./../headers/headers.openapi.yaml#/components/securitySchemes/admissionTicket"
 
   parameters:
     SectionId:
@@ -357,6 +511,36 @@ components:
         format: uuid
       example: "b2d4e6f8-1a3c-4e5f-8a7b-9c0d1e2f3a4b"
 
+    RegistrationId:
+      name: registrationId
+      in: path
+      required: true
+      description: The ID of a registration of the calling student
+      schema:
+        type: string
+        format: uuid
+      example: "8e7d6c5b-4a39-4b28-9c17-0f1e2d3c4b5a"
+
+    TermId:
+      name: termId
+      in: query
+      required: true
+      description: The ID of the term whose registrations are listed
+      schema:
+        type: string
+        format: uuid
+      example: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+
+    RoundId:
+      name: roundId
+      in: query
+      required: true
+      description: The ID of the open round the student drops in, whose configuration decides whether drops are allowed
+      schema:
+        type: string
+        format: uuid
+      example: "3c9d7e21-5b4f-4a8e-9f60-1d2e3f4a5b6c"
+
   responses:
     InvalidRequest:
       description: The request breaks this contract, such as a missing field or a malformed ID (`INVALID_REQUEST`)
@@ -374,6 +558,20 @@ components:
 
     SectionNotFound:
       description: No section has this ID (`SECTION_NOT_FOUND`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    RoundNotFound:
+      description: No round of the tenant has this ID (`ROUND_NOT_FOUND`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    RoundNotOpen:
+      description: The round is not open, before its opening time or after its closing time (`ROUND_NOT_OPEN`)
       content:
         application/json:
           schema:
@@ -479,8 +677,8 @@ components:
           format: int32
           minimum: 0
           description: >
-            The capacity minus the seats of held and confirmed holds. A hold that expired keeps its seat until the
-            sweep gives it back.
+            The capacity minus the seats of held and confirmed holds and of registrations not dropped. A hold that
+            expired keeps its seat until the sweep gives it back.
           example: 42
 
     SectionsResponse:
@@ -536,6 +734,7 @@ components:
 
     SeatHoldResponse:
       type: object
+      deprecated: true
       required:
         - holdId
         - sectionId
@@ -580,6 +779,7 @@ components:
 
     StudentHoldsResponse:
       type: object
+      deprecated: true
       required:
         - holds
       properties:
@@ -599,6 +799,7 @@ components:
 
     StudentHoldResponse:
       type: object
+      deprecated: true
       required:
         - holdId
         - sectionId
@@ -647,3 +848,175 @@ components:
             - HELD
             - CONFIRMED
           example: HELD
+
+    SubmissionRequest:
+      type: object
+      required:
+        - roundId
+        - sectionIds
+      properties:
+        roundId:
+          type: string
+          format: uuid
+          description: The ID of the round the student submits in
+          example: "3c9d7e21-5b4f-4a8e-9f60-1d2e3f4a5b6c"
+        sectionIds:
+          type: array
+          minItems: 1
+          maxItems: 30
+          uniqueItems: true
+          description: >
+            The IDs of the chosen sections, each once, in any order. A section the student is already registered in
+            may be sent again.
+          items:
+            type: string
+            format: uuid
+          example:
+            - "6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13"
+            - "2b3c4d5e-6f70-4a81-92a3-b4c5d6e7f809"
+
+    SubmissionResponse:
+      type: object
+      required:
+        - roundId
+        - configurationVersionId
+        - studentListVersionId
+        - sections
+      properties:
+        roundId:
+          type: string
+          format: uuid
+          description: The ID of the round the student submitted in
+          example: "3c9d7e21-5b4f-4a8e-9f60-1d2e3f4a5b6c"
+        configurationVersionId:
+          type: string
+          format: uuid
+          description: The ID of the round's configuration version that decided the submission (CORE-06)
+          example: "5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a"
+        studentListVersionId:
+          type: string
+          format: uuid
+          description: The ID of the version of the round's student list that decided the submission (CORE-06)
+          example: "7a6b5c4d-3e2f-4a1b-b0c9-d8e7f6a5b4c3"
+        sections:
+          type: array
+          description: One outcome per section sent, in the order of the request
+          items:
+            $ref: "#/components/schemas/SubmittedSectionResponse"
+          example:
+            - sectionId: "6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13"
+              outcome: REGISTERED
+              registrationId: "8e7d6c5b-4a39-4b28-9c17-0f1e2d3c4b5a"
+              registeredAt: "2026-12-21T08:00:01Z"
+            - sectionId: "2b3c4d5e-6f70-4a81-92a3-b4c5d6e7f809"
+              outcome: SECTION_FULL
+
+    SubmittedSectionResponse:
+      type: object
+      required:
+        - sectionId
+        - outcome
+      properties:
+        sectionId:
+          type: string
+          format: uuid
+          description: The ID of a section sent in the submission
+          example: "6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13"
+        outcome:
+          type: string
+          description: |
+            `REGISTERED` when the student is registered in the section, by this submission or an earlier one.
+            Otherwise the error code that rejected the section, which took no seat:
+            - `SECTION_NOT_FOUND`: no section of the round's term has this ID.
+            - `STUDENT_NOT_IN_ALLOWED_GROUP`: the section is open to some groups only, and the round's student list puts
+              the student in none of them.
+            - `SECTION_FULL`: the section has no seat left.
+            - `OTHER_SECTION_FAILED`: nothing was wrong with this section, but a section decided together with it was
+              rejected.
+            - `CREDIT_CAP_EXCEEDED`: the new sections would take the student past their credit cap for the term.
+            - `SET_LIMIT_EXCEEDED`: the section belongs to a set that allows at most one section, and the student
+              would be registered in more than one.
+            - `SECTION_CLOSED_AFTER_DROP`: the student dropped this section, and the round does not let them register
+              in it again.
+          enum:
+            - REGISTERED
+            - SECTION_NOT_FOUND
+            - STUDENT_NOT_IN_ALLOWED_GROUP
+            - SECTION_FULL
+            - OTHER_SECTION_FAILED
+            - CREDIT_CAP_EXCEEDED
+            - SET_LIMIT_EXCEEDED
+            - SECTION_CLOSED_AFTER_DROP
+          example: REGISTERED
+        registrationId:
+          type: string
+          format: uuid
+          description: The ID of the registration, present only when the outcome is `REGISTERED`
+          example: "8e7d6c5b-4a39-4b28-9c17-0f1e2d3c4b5a"
+        registeredAt:
+          type: string
+          format: date-time
+          description: >
+            When the student was registered in the section, in UTC, present only when the outcome is `REGISTERED`
+          example: "2026-12-21T08:00:01Z"
+
+    StudentRegistrationsResponse:
+      type: object
+      required:
+        - registrations
+      properties:
+        registrations:
+          type: array
+          description: The registrations of the student in the term that are not dropped, ordered by section code
+          items:
+            $ref: "#/components/schemas/StudentRegistrationResponse"
+          example:
+            - registrationId: "8e7d6c5b-4a39-4b28-9c17-0f1e2d3c4b5a"
+              sectionId: "6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13"
+              sectionCode: "SIM101 1"
+              sectionTitle: "Introduction to Programming"
+              roundId: "3c9d7e21-5b4f-4a8e-9f60-1d2e3f4a5b6c"
+              registeredAt: "2026-12-21T08:00:01Z"
+
+    StudentRegistrationResponse:
+      type: object
+      required:
+        - registrationId
+        - sectionId
+        - sectionCode
+        - sectionTitle
+        - registeredAt
+      properties:
+        registrationId:
+          type: string
+          format: uuid
+          description: The ID of the registration
+          example: "8e7d6c5b-4a39-4b28-9c17-0f1e2d3c4b5a"
+        sectionId:
+          type: string
+          format: uuid
+          description: The ID of the section the student is registered in
+          example: "6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13"
+        sectionCode:
+          type: string
+          minLength: 1
+          maxLength: 32
+          description: The code of the section
+          example: "SIM101 1"
+        sectionTitle:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The title of the section
+          example: "Introduction to Programming"
+        roundId:
+          type: string
+          format: uuid
+          description: >
+            The ID of the round the student registered in, absent for a registration the school made before opening
+          example: "3c9d7e21-5b4f-4a8e-9f60-1d2e3f4a5b6c"
+        registeredAt:
+          type: string
+          format: date-time
+          description: When the student was registered in the section, in UTC
+          example: "2026-12-21T08:00:01Z"

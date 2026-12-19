@@ -1,0 +1,70 @@
+{
+  "type": "record",
+  "name": "SubmissionDecided",
+  "namespace": "com.example.seatinventory.events",
+  "doc": "A student's submission was decided: each section sent was registered or rejected. Published on seat-inventory-registration-events, keyed by the student ID, through the transactional outbox.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": "string",
+      "doc": "The UUID of this event, by which a consumer applies it once"
+    },
+    {
+      "name": "occurredAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "When the submission was decided, in UTC"
+    },
+    {
+      "name": "tenantId",
+      "type": "string",
+      "doc": "The UUID of the tenant that runs the round"
+    },
+    {
+      "name": "roundId",
+      "type": "string",
+      "doc": "The UUID of the round the student submitted in"
+    },
+    {
+      "name": "studentId",
+      "type": "string",
+      "doc": "The UUID of the student who submitted, the sub of the student ticket"
+    },
+    {
+      "name": "configurationVersionId",
+      "type": "string",
+      "doc": "The UUID of the round's configuration version that decided the submission"
+    },
+    {
+      "name": "studentListVersionId",
+      "type": "string",
+      "doc": "The UUID of the version of the round's student list that decided the submission"
+    },
+    {
+      "name": "sections",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "DecidedSection",
+          "doc": "The outcome of one section sent in the submission",
+          "fields": [
+            {
+              "name": "sectionId",
+              "type": "string",
+              "doc": "The UUID of the section"
+            },
+            {
+              "name": "outcome",
+              "type": "string",
+              "doc": "REGISTERED when the student was registered in the section after the submission, by it or an earlier one; otherwise the error code that rejected it, as in the HTTP response, such as SECTION_FULL. A consumer reads any other value as not registered."
+            }
+          ]
+        }
+      },
+      "doc": "One outcome per section sent, in the order of the request"
+    }
+  ]
+}
