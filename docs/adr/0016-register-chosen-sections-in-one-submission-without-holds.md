@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -51,7 +51,7 @@ Submission:
 Drop:
 
 - A drop marks the registration dropped and gives its seat back in one transaction.
-- Per round, a tenant chooses whether drops are allowed, and whether a dropped section stays closed to that student, who then gets `SECTION_CLOSED_AFTER_DROP`. Drops default to allowed, as a [Vietnam National University, Hanoi school](https://uet.vnu.edu.vn/thoi-khoa-bieu-chinh-thuc-hoc-ky-nam-hoc-2023-2024/) lets students remove sections within a round (read 2026-12-18). Assumption: a dropped section stays open by default.
+- Per round, a tenant chooses whether drops are allowed, and whether a dropped section stays closed to that student, who then gets `SECTION_CLOSED_AFTER_DROP`. Drops default to allowed, as the [University of Engineering and Technology](https://uet.vnu.edu.vn/thoi-khoa-bieu-chinh-thuc-hoc-ky-nam-hoc-2023-2024/) lets students remove sections within a round (read 2026-12-18). Assumption: a dropped section stays open by default.
 - A freed seat, or one added to the capacity, goes to the next submission.
 
 Event: publish `SubmissionDecided` through the transactional outbox of EVT-18, keyed by student ID. It carries `eventId`, `occurredAt`, the tenant, the round, the student, the configuration and list versions, and each section's outcome.
