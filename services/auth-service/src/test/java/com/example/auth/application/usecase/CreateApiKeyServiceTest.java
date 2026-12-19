@@ -31,7 +31,7 @@ class CreateApiKeyServiceTest {
 
         assertThat(result)
             .returns(ID, CreateApiKeyResult::id)
-            .returns(ApiKeyEnvironment.SANDBOX, CreateApiKeyResult::environment)
+            .returns("SANDBOX", CreateApiKeyResult::environment)
             .returns(ApiKeyFixtures.SANDBOX_KEY_PREFIX, CreateApiKeyResult::keyPrefix)
             .returns(ApiKeyFixtures.CREATED_AT, CreateApiKeyResult::createdAt)
             .returns(ApiKeyFixtures.SANDBOX_KEY, CreateApiKeyResult::key);

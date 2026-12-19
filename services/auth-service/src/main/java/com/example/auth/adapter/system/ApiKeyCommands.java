@@ -1,8 +1,6 @@
 package com.example.auth.adapter.system;
 
-import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -19,7 +17,6 @@ import com.example.auth.application.dto.result.RevokeApiKeyResult;
 import com.example.auth.application.port.in.CreateApiKeyUseCase;
 import com.example.auth.application.port.in.RevokeApiKeyUseCase;
 import com.example.auth.common.exception.BusinessException;
-import com.example.auth.domain.model.ApiKeyEnvironment;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -76,13 +73,13 @@ public class ApiKeyCommands implements ApplicationRunner, ExitCodeGenerator {
     }
 
     private int create(List<String> commandArguments) {
-        Optional<ApiKeyEnvironment> environment = environmentOf(commandArguments);
-        if (environment.isEmpty()) {
+        Optional<CreateApiKeyCommand> command = createCommandOf(commandArguments);
+        if (command.isEmpty()) {
             return usage();
         }
         return switch (terminal.open()) {
             case TerminalAccess.Unavailable unavailable -> refuse(unavailable);
-            case TerminalAccess.Available available -> createAndPrint(environment.get(), available);
+            case TerminalAccess.Available available -> createAndPrint(command.get(), available);
         };
     }
 
@@ -92,8 +89,8 @@ public class ApiKeyCommands implements ApplicationRunner, ExitCodeGenerator {
         return EXIT_FAILED;
     }
 
-    private int createAndPrint(ApiKeyEnvironment environment, TerminalAccess.Available terminalAccess) {
-        CreateApiKeyResult created = createApiKey.create(new CreateApiKeyCommand(environment));
+    private int createAndPrint(CreateApiKeyCommand command, TerminalAccess.Available terminalAccess) {
+        CreateApiKeyResult created = createApiKey.create(command);
         log.info("API key created, printed below once: id={}, environment={}, keyPrefix={}", created.id(),
             created.environment(), created.keyPrefix());
         terminalAccess.writer().println(created.key());
@@ -123,13 +120,11 @@ public class ApiKeyCommands implements ApplicationRunner, ExitCodeGenerator {
         return EXIT_USAGE;
     }
 
-    private static Optional<ApiKeyEnvironment> environmentOf(List<String> commandArguments) {
+    private static Optional<CreateApiKeyCommand> createCommandOf(List<String> commandArguments) {
         if (commandArguments.size() != 2 || !ENVIRONMENT_OPTION.equals(commandArguments.getFirst())) {
             return Optional.empty();
         }
-        return Arrays.stream(ApiKeyEnvironment.values())
-            .filter(environment -> environment.name().toLowerCase(Locale.ROOT).equals(commandArguments.get(1)))
-            .findFirst();
+        return CreateApiKeyCommand.forEnvironment(commandArguments.get(1));
     }
 
     private static Optional<UUID> idOf(List<String> commandArguments) {

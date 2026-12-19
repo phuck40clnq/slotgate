@@ -5,13 +5,11 @@ import java.util.Objects;
 import java.util.UUID;
 
 import com.example.auth.domain.model.ApiKey;
-import com.example.auth.domain.model.ApiKeyEnvironment;
 
 /**
  * A new API key with the whole key, which Slot Gate never stores and shows only this once (ADR-0012).
  */
-public record CreateApiKeyResult(UUID id, ApiKeyEnvironment environment, String keyPrefix, Instant createdAt,
-    String key) {
+public record CreateApiKeyResult(UUID id, String environment, String keyPrefix, Instant createdAt, String key) {
 
     public CreateApiKeyResult {
         Objects.requireNonNull(id, "id");
@@ -22,7 +20,7 @@ public record CreateApiKeyResult(UUID id, ApiKeyEnvironment environment, String 
     }
 
     public static CreateApiKeyResult of(ApiKey apiKey, String key) {
-        return new CreateApiKeyResult(apiKey.getId(), apiKey.getEnvironment(), apiKey.getKeyPrefix(),
+        return new CreateApiKeyResult(apiKey.getId(), apiKey.getEnvironment().name(), apiKey.getKeyPrefix(),
             apiKey.getCreatedAt(), key);
     }
 
