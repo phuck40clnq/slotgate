@@ -58,7 +58,7 @@
       "type": {
         "type": "enum",
         "name": "SetKind",
-        "doc": "ALL_TOGETHER registers all sections of a set or none; AT_MOST_ONE registers at most one",
+        "doc": "ALL_TOGETHER registers a set's sections together, AT_MOST_ONE at most one of them",
         "symbols": ["ALL_TOGETHER", "AT_MOST_ONE"]
       },
       "doc": "The kind of every set of sections that setKinds does not name"
