@@ -943,12 +943,13 @@ components:
           example: ONE_BY_ONE
         dropsAllowed:
           type: boolean
-          description: Whether students may drop registered sections while the round is open
+          description: Whether students may drop registered sections, or change to others, while the round is open
           example: true
         droppedSectionStaysClosed:
           type: boolean
           description: >
-            Whether a section a student dropped stays closed to that student; ignored when `dropsAllowed` is `false`
+            Whether a section a student dropped, also by changing to another, stays closed to that student; ignored
+            when `dropsAllowed` is `false`
           example: false
         creditCap:
           type: integer

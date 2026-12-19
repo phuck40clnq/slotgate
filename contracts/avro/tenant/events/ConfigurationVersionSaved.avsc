@@ -40,12 +40,12 @@
     {
       "name": "dropsAllowed",
       "type": "boolean",
-      "doc": "Whether students may drop registered sections while the round is open"
+      "doc": "Whether students may drop registered sections, or change to others, while the round is open"
     },
     {
       "name": "droppedSectionStaysClosed",
       "type": "boolean",
-      "doc": "Whether a dropped section stays closed to that student; without meaning when drops are not allowed"
+      "doc": "Whether a section dropped, or left for another, stays closed to that student; unused without dropsAllowed"
     },
     {
       "name": "creditCap",
