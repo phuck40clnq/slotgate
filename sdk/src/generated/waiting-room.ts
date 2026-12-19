@@ -64,6 +64,26 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/oauth2/jwks": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Read the public keys that verify admission tickets
+         * @description Called by the gateway only, from inside the platform; the gateway never exposes this path (API-07, API-10). It declares no security scheme, because the keys are public. The path and the format are those of the JWKS of `auth-service`, so the gateway reads both alike. The request changes nothing and may be repeated.
+         */
+        readonly get: operations["getJwks"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -132,6 +152,59 @@ export interface components {
              * @example 2026-12-21T01:21:00Z
              */
             readonly expiresAt: string;
+        };
+        /** @description A JSON Web Key Set, as RFC 7517 defines it */
+        readonly JwksResponse: {
+            /**
+             * @description The public keys; an admission ticket names its key in the `kid` of its header
+             * @example [
+             *       {
+             *         "kty": "RSA",
+             *         "kid": "waiting-room-key-1",
+             *         "use": "sig",
+             *         "alg": "RS256",
+             *         "n": "ool1I5tFVL1U5CB8RgQba7RxbwkvbbBv_R8474vjX7MfYRVGYSFHlzOMPXNfk1if9sNDLELV5xGjKJdviAriVBFtm7piLfR3As02c6VQlp81aoChV_lxY5hG6f3Dgs69F0Ynggei8CwcHsNcb_c4kthQL6SXLQaNH92HOY5R6HVTrXwbepNHL9vvL7TGPf1K3le4PmIccfKdgu0JP6Gm7M_K_8Jv3pyHgfZKgkT5-YbaY6tAzg5Bisy62InOsWo3tFUNJ7S346AsevhBp3ETG6NdD2g4kYmv2kIuTQO8N2Ax06XMUpS89hXjg2ErDpkzdnV91wU0PuLumgch29_c7w",
+             *         "e": "AQAB"
+             *       }
+             *     ]
+             */
+            readonly keys: readonly components["schemas"]["JwkResponse"][];
+        };
+        /** @description The public part of one RSA signing key, with the parameters of RFC 7518 section 6.3.1 */
+        readonly JwkResponse: {
+            /**
+             * @description The key type
+             * @example RSA
+             * @enum {string}
+             */
+            readonly kty: "RSA";
+            /**
+             * @description The ID of the key, as in the header of the tickets it signed
+             * @example waiting-room-key-1
+             */
+            readonly kid: string;
+            /**
+             * @description What the key is for; `sig` means signatures, in the spelling of RFC 7517
+             * @example sig
+             * @enum {string}
+             */
+            readonly use: "sig";
+            /**
+             * @description The algorithm of the signatures
+             * @example RS256
+             * @enum {string}
+             */
+            readonly alg: "RS256";
+            /**
+             * @description The modulus of the key, as its big-endian bytes in base64url without padding and without a leading zero byte (RFC 7518 section 6.3.1.1): 342 characters for a key of 2048 bits, the least that RS256 allows, and 683 for one of 4096 bits. Assumption: no key is longer.
+             * @example ool1I5tFVL1U5CB8RgQba7RxbwkvbbBv_R8474vjX7MfYRVGYSFHlzOMPXNfk1if9sNDLELV5xGjKJdviAriVBFtm7piLfR3As02c6VQlp81aoChV_lxY5hG6f3Dgs69F0Ynggei8CwcHsNcb_c4kthQL6SXLQaNH92HOY5R6HVTrXwbepNHL9vvL7TGPf1K3le4PmIccfKdgu0JP6Gm7M_K_8Jv3pyHgfZKgkT5-YbaY6tAzg5Bisy62InOsWo3tFUNJ7S346AsevhBp3ETG6NdD2g4kYmv2kIuTQO8N2Ax06XMUpS89hXjg2ErDpkzdnV91wU0PuLumgch29_c7w
+             */
+            readonly n: string;
+            /**
+             * @description The public exponent of the key, encoded as `n` is; `AQAB` is 65537. Assumption: no exponent is longer than 256 bits.
+             * @example AQAB
+             */
+            readonly e: string;
         };
         readonly ErrorResponse: {
             readonly code: string;
@@ -404,6 +477,35 @@ export interface operations {
             readonly 502: components["responses"]["BadGateway"];
             readonly 503: components["responses"]["ServiceUnavailable"];
             readonly 504: components["responses"]["GatewayTimeout"];
+        };
+    };
+    readonly getJwks: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description The public keys, one per signing key in use */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["JwksResponse"];
+                };
+            };
+            /** @description An unexpected failure the caller cannot fix (`INTERNAL_ERROR`) */
+            readonly 500: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
 }
