@@ -1,0 +1,26 @@
+{
+  "type": "record",
+  "name": "TenantCreated",
+  "namespace": "com.example.tenant.events",
+  "doc": "The platform operator created a tenant. Published on tenant-tenant-events, keyed by tenantId.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": "string",
+      "doc": "The UUID of this event"
+    },
+    {
+      "name": "occurredAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "When the tenant was created, in UTC"
+    },
+    {
+      "name": "tenantId",
+      "type": "string",
+      "doc": "The UUID of the tenant"
+    }
+  ]
+}

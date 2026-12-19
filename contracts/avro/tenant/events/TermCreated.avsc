@@ -1,0 +1,31 @@
+{
+  "type": "record",
+  "name": "TermCreated",
+  "namespace": "com.example.tenant.events",
+  "doc": "A school created a term, which groups rounds. Published on tenant-term-events, keyed by termId.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": "string",
+      "doc": "The UUID of this event"
+    },
+    {
+      "name": "occurredAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "When the term was created, in UTC"
+    },
+    {
+      "name": "tenantId",
+      "type": "string",
+      "doc": "The UUID of the tenant the term belongs to"
+    },
+    {
+      "name": "termId",
+      "type": "string",
+      "doc": "The UUID of the term"
+    }
+  ]
+}

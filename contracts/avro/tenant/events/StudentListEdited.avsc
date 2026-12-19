@@ -1,0 +1,81 @@
+{
+  "type": "record",
+  "name": "StudentListEdited",
+  "namespace": "com.example.tenant.events",
+  "doc": "Some students of a list were edited. Published on tenant-student-list-events, keyed by roundId.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": "string",
+      "doc": "The UUID of this event"
+    },
+    {
+      "name": "occurredAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "When the list was edited, in UTC"
+    },
+    {
+      "name": "tenantId",
+      "type": "string",
+      "doc": "The UUID of the tenant the round belongs to"
+    },
+    {
+      "name": "roundId",
+      "type": "string",
+      "doc": "The UUID of the round the list is for"
+    },
+    {
+      "name": "studentListVersionId",
+      "type": "string",
+      "doc": "The UUID of the version the edit created, which outcomes name"
+    },
+    {
+      "name": "previousVersionId",
+      "type": "string",
+      "doc": "The UUID of the version the edit changed; a consumer applies the changes to it"
+    },
+    {
+      "name": "changedStudents",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "ChangedStudent",
+          "fields": [
+            {
+              "name": "studentId",
+              "type": "string",
+              "doc": "The UUID of the student, as in the student ticket, never a name or a student code"
+            },
+            {
+              "name": "groups",
+              "type": {
+                "type": "array",
+                "items": "string"
+              },
+              "doc": "The codes of the student's groups after the edit"
+            },
+            {
+              "name": "creditCap",
+              "type": ["null", "int"],
+              "default": null,
+              "doc": "The student's own cap after the edit; null means the cap of the round's configuration"
+            }
+          ]
+        }
+      },
+      "doc": "At most 1,000 students added to the list, or whose groups or cap changed"
+    },
+    {
+      "name": "removedStudentIds",
+      "type": {
+        "type": "array",
+        "items": "string"
+      },
+      "doc": "The UUIDs of at most 1,000 students removed from the list"
+    }
+  ]
+}
