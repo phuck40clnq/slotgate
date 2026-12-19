@@ -1,7 +1,7 @@
 # ADR-0007: Expire Unconfirmed Seat Holds with a Periodic Sweep
 
 ## Status
-Accepted
+Superseded by [ADR-0016](0016-register-chosen-sections-in-one-submission-without-holds.md)
 
 ## Context
 
