@@ -17,7 +17,7 @@ How the HTTP APIs of Slot Gate are designed and described, for anyone who writes
 
 | ID | Rule | Check |
 |---|---|---|
-| API-07 | A path MUST be `/api/v1/<service>/<resources>`, with kebab-case segments and plural nouns for collections. | Review |
+| API-07 | A path MUST be `/api/v1/<service>/<resources>`, with kebab-case segments and plural nouns for collections. As the one exception, a service MUST serve its JWKS at `/oauth2/jwks`, which only the gateway calls and whose format RFC 7517 defines. | Review |
 | API-08 | A path MUST name resources, not actions; a state change is a sub-resource, as in `/holds/{holdId}/confirmation`. | Review |
 | API-09 | The calling student's own resources MUST live under `/me/`, as in `/api/v1/seat-inventory/me/holds`. | Review |
 | API-10 | The gateway MUST expose `/api/v1/<service>/**` as `/api/<service>/**`, and every other route MUST stay unreachable from outside. | Review |
