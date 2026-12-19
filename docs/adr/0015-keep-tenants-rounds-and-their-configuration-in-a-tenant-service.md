@@ -8,16 +8,16 @@ Proposed
 
 On `18376b1`, no code or contract names a tenant or a round, beyond a note in the auth contract. Each tenant needs its own rules, data and load limits ([product](../core/product.md)), read locally on the hot path (CORE-10, CORE-14) and carried by every record (CORE-11).
 
-Official pages of six universities, read on 2026-12-18, show what to cover:
+Official pages of six universities, read on 2026-12-18 and 2026-12-19, show what to cover:
 
 | Practice | Sources |
 |---|---|
 | Rounds by cohort, then for everyone, then for adjustment | [National Economics University, 2026](https://fit.neu.edu.vn/post/thong-bao-thoi-khoa-bieu-ke-hoach-dang-ky-hoc-ky-thu-2026-dhcq), [University of Science Ho Chi Minh City, 2025](https://hcmus.edu.vn/thong-bao-dang-ky-hoc-phan-hoc-ky-1-nam-hoc-2025-2026-cho-sinh-vien-trinh-do-dai-hoc-he-chinh-quy/) |
-| Credit caps per round or per student | National Economics University (18, then 25), [Vietnam National University regulation 5115 of 2014](https://uet.vnu.edu.vn/quy-che-dao-tao-dai-hoc-cua-dai-hoc-quoc-gia-ha-noi-theo-quyet-dinh-5115qd-dhqghn/) |
+| Credit caps per round or per student | National Economics University (18, then 25), [Vietnam National University regulation 3626 of 2022](https://ussh.vnu.edu.vn/vi/van-ban/detail/Quy-che-dao-tao-dai-hoc-tai-Dai-hoc-Quoc-gia-Ha-Noi-Ap-dung-tu-khoa-QH-2022-X-19452/) |
 | A course's component classes taken together | [Hanoi University of Science and Technology regulation 4600 of 2023](https://soict.hust.edu.vn/wp-content/uploads/QCDT.pdf) |
 | Sections open to one programme | [University of Engineering and Technology, 2023](https://uet.vnu.edu.vn/thoi-khoa-bieu-chinh-thuc-hoc-ky-nam-hoc-2023-2024/) |
 | Sections registered by the school in advance | [University of Engineering and Technology, 2023](https://uet.vnu.edu.vn/thoi-khoa-bieu-chinh-thuc-hoc-ky-nam-hoc-2023-2024/), [National Economics University, 2026](https://fit.neu.edu.vn/post/thong-bao-thoi-khoa-bieu-ke-hoach-dang-ky-hoc-ky-thu-2026-dhcq) |
-| Drops allowed in some periods only | Regulation 5115 |
+| Drops allowed in some periods only | Regulation 3626 |
 | No waitlist, only requests or new sections | [University of Economics Ho Chi Minh City regulation 2517](https://daotao.ueh.edu.vn/quy-dinh-dang-ky-va-huy-hoc-phan-da-dang-ky-cua-sinh-vien-dai-hoc-chinh-quy-trong-dao-tao-theo-he-thong-tin-chi-tai-truong-dai-hoc-kinh-te-tp-ho-chi-minh/), [University of Engineering and Technology, faculty questions](https://www.fit.uet.vnu.edu.vn/sinh-vien/cac-cau-hoi-thuong-gap/) |
 
 Assumption: schools need "at most one section" sets, such as one course's sections; no page states it.
@@ -35,7 +35,7 @@ Assumption: row-level security adds little to submission p99 when indexes lead w
 | Import format | Comma-separated values (CSV), checked whole before applying | Spreadsheet workbooks: a parser dependency |
 | Console | `console/` on the stack of [ADR-0010](0010-build-the-sdk-and-the-demo-school-in-typescript.md), through the gateway | Java pages: tied to one service; an admin library: large, hard to fit imports |
 | Administrator token | A JWT with `scope` `admin` and a `tenant` claim | Told apart by path alone: a student ticket could reach administration |
-| Waitlist | None, since no page read has one | An optional setting that no school needs |
+| Waitlist | None: no page read has one | An optional setting that no school needs |
 
 ## Decision
 
@@ -80,7 +80,7 @@ Administration:
 Better:
 
 - Tenants stay apart in rules, data and load, with the database guarding the data.
-- Cohort windows, adjustment rounds and re-registration after unopened sections are all plain rounds.
+- Cohort windows, adjustment rounds and re-registration after unopened sections are plain rounds.
 
 Worse:
 
