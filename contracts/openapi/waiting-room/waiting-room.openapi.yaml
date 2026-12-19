@@ -1,0 +1,354 @@
+openapi: 3.0.3
+info:
+  title: Waiting Room API
+  version: 1.0.0
+  description: >
+    The order in which students enter a registration round (ADR-0017). Students reach it through the gateway only, at
+    `/api/waiting-room` instead of `/api/v1/waiting-room`, so their operations also list the errors that the gateway
+    answers itself.
+
+paths:
+  /api/v1/waiting-room/me/rounds/{roundId}/turn:
+    post:
+      operationId: joinRound
+      summary: Join a round and get the calling student's turn
+      description: >
+        Before the opening time it gives no number and changes nothing: the page counts down to `opensAt` and joins
+        again. From then on it gives the student the round's next number. Repeating the request, also concurrently, as
+        a retry after a lost response or after a reload, returns the same turn for as long as it lasts. A turn ends
+        when its admission ticket is not taken within the claim window, when a submission registers every section in
+        it, or when the admission expires. A join after that gives a new number, at the back.
+      security:
+        - studentTicket: []
+      parameters:
+        - $ref: "#/components/parameters/RoundId"
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalUserId"
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+      responses:
+        "200":
+          description: The student's turn, or the opening time when the round is not open yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TurnResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/StudentNotInRound"
+        "404":
+          $ref: "#/components/responses/RoundNotFound"
+        "409":
+          $ref: "#/components/responses/JoinRefused"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /api/v1/waiting-room/rounds/{roundId}/mark:
+    get:
+      operationId: getRoundMark
+      summary: Read the highest number admitted to a round
+      description: >
+        The mark is one value for the whole round, so a cache may keep it. A waiting student's position is their
+        number minus the mark, and the student is admitted once the mark reaches the number. A client reads again
+        after `Retry-After`.
+      security:
+        - studentTicket: []
+      parameters:
+        - $ref: "#/components/parameters/RoundId"
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+      responses:
+        "200":
+          description: The mark of the round, 0 while nobody is admitted
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            Cache-Control:
+              description: >
+                How long the mark may be kept, as long as `Retry-After`. A shared cache must check the student ticket
+                before it answers, and keep the marks of each tenant apart.
+              schema:
+                type: string
+                maxLength: 64
+              example: "max-age=1"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoundMarkResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/RoundNotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /api/v1/waiting-room/me/rounds/{roundId}/admission-ticket:
+    post:
+      operationId: createAdmissionTicket
+      summary: Take the admission ticket of the calling student's turn
+      description: >
+        The first call must come within the claim window of the round, which starts when the mark reaches the student's
+        number; otherwise the turn is lost and its place freed. Repeating the request, also concurrently, as a retry
+        after a lost response or after a reload, issues another ticket that expires with the same admission, so it
+        never extends it.
+      security:
+        - studentTicket: []
+      parameters:
+        - $ref: "#/components/parameters/RoundId"
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalUserId"
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+      responses:
+        "200":
+          description: Ticket issued; it is not stored, so there is nothing to read again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdmissionTicketResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/TurnNotFound"
+        "409":
+          $ref: "#/components/responses/TurnNotReached"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+components:
+  securitySchemes:
+    studentTicket:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        A student ticket, signed by `auth-service`. The gateway verifies it and passes its `sub` in
+        `X-Internal-User-Id` and its `tenant` in `X-Internal-Tenant-Id`, the only places this service reads the caller
+        from; the service does not check the ticket.
+
+  parameters:
+    RoundId:
+      name: roundId
+      in: path
+      required: true
+      description: The ID of the registration round
+      schema:
+        type: string
+        format: uuid
+      example: "3c9d7e21-5b4f-4a8e-9f60-1d2e3f4a5b6c"
+
+  headers:
+    RetryAfter:
+      description: The seconds to wait before the next request
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+      example: 1
+
+  responses:
+    InvalidRequest:
+      description: >
+        The request breaks this contract, such as a malformed ID (`INVALID_REQUEST`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    Unauthorized:
+      description: >
+        The gateway found no valid student ticket (`GATEWAY_401`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    StudentNotInRound:
+      description: >
+        The student is not in the round's student list (`STUDENT_NOT_IN_ROUND`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    RoundNotFound:
+      description: >
+        No round of the tenant has this ID (`ROUND_NOT_FOUND`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    TurnNotFound:
+      description: >
+        The student has no turn in this round: they never joined, or the turn ended (`TURN_NOT_FOUND`). The client joins
+        again.
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    JoinRefused:
+      description: >
+        The round has closed (`ROUND_NOT_OPEN`), or the student's last admission ended and the round's wait before
+        joining again is not over (`REJOIN_TOO_EARLY`). Only `REJOIN_TOO_EARLY` carries `Retry-After`.
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    TurnNotReached:
+      description: >
+        The mark has not reached the student's number yet (`TURN_NOT_REACHED`), or the round has closed
+        (`ROUND_NOT_OPEN`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    InternalError:
+      description: >
+        An unexpected failure the caller cannot fix, in this service (`INTERNAL_ERROR`) or in the gateway
+        (`GATEWAY_500`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    BadGateway:
+      description: >
+        The gateway could not connect to this service (`GATEWAY_502`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    ServiceUnavailable:
+      description: >
+        The gateway knows no instance of this service (`GATEWAY_503`), or this service cannot reach its database
+        (`SERVICE_UNAVAILABLE`); the caller may retry later
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    GatewayTimeout:
+      description: >
+        The connection to this service, or its answer, timed out at the gateway (`GATEWAY_504`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+  schemas:
+    TurnResponse:
+      type: object
+      required:
+        - roundId
+        - termId
+        - state
+        - opensAt
+        - closesAt
+      properties:
+        roundId:
+          type: string
+          format: uuid
+          description: The ID of the round
+          example: "3c9d7e21-5b4f-4a8e-9f60-1d2e3f4a5b6c"
+        termId:
+          type: string
+          format: uuid
+          description: The ID of the round's term, by which a client lists the student's registrations
+          example: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+        state:
+          type: string
+          description: >
+            `BEFORE_OPENING` until the opening time, then `WAITING` until the mark reaches the number, then `ADMITTED`.
+            A round without limits admits at once.
+          enum:
+            - BEFORE_OPENING
+            - WAITING
+            - ADMITTED
+          example: WAITING
+        opensAt:
+          type: string
+          format: date-time
+          description: When the round opens, in UTC
+          example: "2026-12-21T01:00:00Z"
+        closesAt:
+          type: string
+          format: date-time
+          description: When the round closes, in UTC
+          example: "2026-12-23T10:00:00Z"
+        number:
+          type: integer
+          format: int64
+          minimum: 1
+          description: The student's number in the round, in order of arrival; absent before the opening time
+          example: 1542
+        mark:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The highest number admitted to the round; absent before the opening time
+          example: 1200
+
+    RoundMarkResponse:
+      type: object
+      required:
+        - mark
+      properties:
+        mark:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The highest number admitted to the round, which never goes down
+          example: 1200
+
+    AdmissionTicketResponse:
+      type: object
+      required:
+        - ticket
+        - expiresAt
+      properties:
+        ticket:
+          type: string
+          pattern: '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'
+          description: >
+            A JWT signed with RS256 by `waiting-room-service`, which the client sends in `X-Admission-Ticket` and the
+            gateway verifies against the JWKS of this service. Its claims are `iss`, `sub` set to the student ID, `aud`
+            set to `gateway`, `tenant`, `round` set to the round ID, `iat`, `exp` and `jti`.
+          example: "\
+            eyJhbGciOiJSUzI1NiIsImtpZCI6IndhaXRpbmctcm9vbS1rZXktMSJ9.eyJpc3MiOiJ3YWl0aW5nLXJvb20tc2VydmljZSIsInN1YiI\
+            6IjdmMWMyYTRlLTNiNWQtNGU2Zi04YTliLTBjMWQyZTNmNGE1YiIsImF1ZCI6ImdhdGV3YXkiLCJ0ZW5hbnQiOiI0YjhlMmYxYy02YTN\
+            kLTRjN2UtOWYwYi0xZDJhM2M0ZTVmNjAiLCJyb3VuZCI6IjNjOWQ3ZTIxLTViNGYtNGE4ZS05ZjYwLTFkMmUzZjRhNWI2YyIsImlhdCI\
+            6MTc5NzgxNDg2MCwiZXhwIjoxNzk3ODE2MDYwLCJqdGkiOiIzYzllMWYyYS01YjdkLTRjOGUtOWYwYS0xYjJjM2Q0ZTVmNjAifQ.ZXhh\
+            bXBsZS1zaWduYXR1cmUtbm90LXZhbGlk"
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the admission and its ticket expire, in UTC; the same instant as the `exp` claim
+          example: "2026-12-21T01:21:00Z"
