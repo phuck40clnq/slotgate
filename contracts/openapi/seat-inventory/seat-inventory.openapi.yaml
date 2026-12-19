@@ -10,9 +10,16 @@ paths:
   /api/v1/seat-inventory/sections:
     get:
       operationId: listSections
-      summary: List every section with the seats left, ordered by code
+      summary: List the sections of the caller's tenant with the seats left, ordered by code
+      description: >
+        The tenant comes only from the verified token, never from the query, so a student never sees a section of
+        another tenant (CORE-11). With `termId` it lists only the sections of that term, and a term without sections,
+        or of another tenant, gives an empty list.
       security:
         - studentToken: []
+      parameters:
+        - $ref: "#/components/parameters/TermFilter"
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
       responses:
         "200":
           description: Sections found, possibly none
@@ -20,6 +27,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SectionsResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "500":
@@ -32,13 +41,16 @@ paths:
           $ref: "#/components/responses/GatewayTimeout"
     post:
       operationId: openSection
-      summary: Open a section with a code, a title and a fixed number of seats
+      summary: Open a section of a tenant with a code, a title and a fixed number of seats
       description: >
         Called from inside the platform, never through the gateway, which answers a student token with `403`
-        (`GATEWAY_403`). It declares no security scheme, because no caller of it has a credential yet. A second
-        request with the same code, also a concurrent one or a retry after a lost response, opens nothing and gets
-        `409`.
+        (`GATEWAY_403`). It declares no security scheme, because no caller of it has a credential yet. The
+        caller itself names the tenant in `X-Internal-Tenant-Id`, and only students of that tenant see the section. A
+        second request with the same tenant and code, also a concurrent one or a retry after a lost response, opens
+        nothing and gets `409`.
       security: []
+      parameters:
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
       requestBody:
         required: true
         content:
@@ -55,7 +67,9 @@ paths:
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "409":
-          description: Another section already has this code (`SECTION_CODE_TAKEN`)
+          description: >
+            This operation already opened a section with this code for the tenant (`SECTION_CODE_TAKEN`). Another
+            tenant may use the same code.
           content:
             application/json:
               schema:
@@ -76,11 +90,12 @@ paths:
   /api/v1/seat-inventory/sections/{sectionId}:
     get:
       operationId: getSection
-      summary: Read a section and the seats left
+      summary: Read a section of the caller's tenant and the seats left
       security:
         - studentToken: []
       parameters:
         - $ref: "#/components/parameters/SectionId"
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
       responses:
         "200":
           description: Section found
@@ -93,7 +108,13 @@ paths:
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
-          $ref: "#/components/responses/SectionNotFound"
+          description: >
+            No section of the caller's tenant has this ID (`SECTION_NOT_FOUND`). A section of another tenant gets the
+            same answer.
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
         "500":
           $ref: "#/components/responses/InternalError"
         "502":
@@ -249,6 +270,18 @@ components:
         format: uuid
       example: "6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13"
 
+    TermFilter:
+      name: termId
+      in: query
+      required: false
+      description: >
+        The ID of a term, to list only its sections. Without it, the list holds the sections of every term and those
+        opened without a term.
+      schema:
+        type: string
+        format: uuid
+      example: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+
     HoldId:
       name: holdId
       in: path
@@ -326,7 +359,9 @@ components:
           minLength: 1
           maxLength: 32
           pattern: '\S'
-          description: Unique among all sections, for example a course code and a group number; not only spaces
+          description: >
+            Unique among the sections this operation opened for the tenant, for example a course code and a group
+            number; not only spaces
           example: "SIM101 1"
         title:
           type: string
@@ -390,7 +425,7 @@ components:
       properties:
         sections:
           type: array
-          description: Every section, ordered by code
+          description: The sections found, ordered by code
           items:
             $ref: "#/components/schemas/SectionResponse"
           example:
