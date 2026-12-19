@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Detected | 2026-12-18 10:10 UTC |
-| Status | identified |
+| Status | resolved |
 | Severity | minor |
 | Services | `seat-inventory-service` |
 | Commit | `18376b1` |
@@ -11,7 +11,7 @@
 
 ## Summary
 
-A check of `main` failed one case of `DatabaseUnavailableIT`: with its database stopped, `POST /api/v1/seat-inventory/sections/{sectionId}/holds` answered `500` instead of `503`. When the database stops under a transaction, the rollback fails on the same dead connection, and the handler answers the resulting `TransactionSystemException` with `500`. The test reaches that path only when the pool hands out a connection without checking it, as it does for one used or opened in the last 500 ms. Three runs of the test alone passed.
+A check of `main` failed one case of `DatabaseUnavailableIT`: with its database stopped, `POST /api/v1/seat-inventory/sections/{sectionId}/holds` answered `500` instead of `503`. When the database stops under a transaction, the rollback fails on the same dead connection, and the handler answers the resulting `TransactionSystemException` with `500`. The test reaches that path only when the pool hands out a connection without checking it, as it does for one used or opened in the last 500 ms. The handler now answers `503` when the causes of such a failure show a lost connection.
 
 ## Timeline
 
@@ -129,8 +129,22 @@ The trigger is timing: the test meets this path only when the pool hands out a c
 
 ## Resolution
 
-Not fixed yet.
+The pull request that moves this record to `resolved` holds the fix. `GlobalExceptionHandler` answers a `TransactionSystemException` with `503` when an `SQLException` among its causes has an SQLState of class `08` or from `57P01` to `57P03`. It also searches the causes of the statement error that a failed rollback replaced, because the closed connection's exception from HikariCP carries no SQLState. Any other `TransactionSystemException` still answers `500`, and the details stay in the log, as API-20 requires.
+
+`GlobalExceptionHandlerTest` throws each case from a controller behind Spring MVC, so every run takes the path that the pool reached only sometimes:
+
+```bash
+services/seat-inventory-service/mvnw -f services/seat-inventory-service/pom.xml test -Dtest=GlobalExceptionHandlerTest
+```
+
+| Run | Before the fix | After the fix |
+|---|---|---|
+| `GlobalExceptionHandlerTest`, 11 cases | 7 fail with `expected: 503 but was: 500` | 11 pass |
+| `./mvnw verify` in `seat-inventory-service` | 46 unit tests pass, 1 of 59 integration tests fails | 57 unit tests and 59 integration tests pass |
 
 ## Lessons
 
-Not written yet.
+- One stopped database reached the handler as 4 exception types, depending on where the request met it: `DataAccessResourceFailureException`, `CannotGetJdbcConnectionException`, `CannotCreateTransactionException` and `TransactionSystemException`.
+- A test that stops a real dependency takes whichever path the timing gives, and found this one in 1 of 4 runs. A handler test per failure covers each path on every run.
+- 12 days passed between #68 and the next full build of `main`. Without CI, a test that fails only sometimes shows only when someone runs every test.
+- Whether `auth-service` also answers a failed commit with `500` is not checked; its handler has no case for `TransactionSystemException`.
