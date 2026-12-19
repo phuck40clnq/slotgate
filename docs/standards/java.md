@@ -105,7 +105,7 @@ Every service uses this layout under `com.example.<service>`:
 
 | ID | Rule | Check |
 |---|---|---|
-| JAVA-44 | Loggers MUST come from `@Slf4j`, and `System.out` and `System.err` MUST NOT be used. | Review |
+| JAVA-44 | Loggers MUST come from `@Slf4j`, and `System.out` and `System.err` MUST NOT be used. As the one exception, a command that creates an API key MAY print that key once to `System.console()`, and MUST NOT print anything else there. It MUST exit non-zero before creating the key unless output goes to a terminal, because a log or redirected output would keep a key that [ADR-0012](../adr/0012-issue-student-tickets-to-school-servers-that-present-an-api-key.md) shows once. On Java 21, output counts as a terminal only when `System.console()` is not `null` and `jdk.console` is unset, because another console provider returns a console even for redirected output. | Review |
 | JAVA-45 | Messages MUST use SLF4J placeholders, as in `log.info("Seat held: sectionId={}, studentId={}", sectionId, studentId)`. | Review |
 | JAVA-46 | An exception MUST be the last argument, so its stack trace reaches `errorStack`. | Review |
 | JAVA-47 | A value to search across services MUST go in the MDC, and a new MDC key MUST be added to `logback-spring.xml` in every service, as SVC-07 requires. | Review |
