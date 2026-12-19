@@ -49,7 +49,7 @@
         "items": {
           "type": "record",
           "name": "DecidedSection",
-          "doc": "The outcome of one section sent; a section registered by an earlier submission is REGISTERED",
+          "doc": "The outcome of a section sent or added; one registered by an earlier submission is REGISTERED",
           "fields": [
             {
               "name": "sectionId",
@@ -64,7 +64,7 @@
           ]
         }
       },
-      "doc": "One outcome per section sent, in the order of the request"
+      "doc": "One outcome per section: those sent, in request order, then those added, in ascending section ID"
     }
   ]
 }
