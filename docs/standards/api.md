@@ -55,7 +55,7 @@ How the HTTP APIs of Slot Gate are designed and described, for anyone who writes
 | `403` | The caller has an identity but no right to the operation |
 | `404` | The resource does not exist, or is not visible to the caller |
 | `409` | The request conflicts with the current state, as in `SECTION_FULL` |
-| `500` | An infrastructure failure the caller cannot fix |
+| `500` | An unexpected failure the caller cannot fix |
 | `503` | A dependency is unavailable and the caller MAY retry later |
 
 ## Compatibility
