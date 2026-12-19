@@ -6,7 +6,7 @@ Accepted
 
 ## Context
 
-When a registration round opens, 20,000 students arrive, 90 % in the first 60 s, and [product](../core/product.md) admits them through a waiting room. Under ADR-0016, one submission sends a student's chosen sections, each claimed by the conditional update of [ADR-0005](0005-claim-seats-with-an-atomic-conditional-update.md). Submissions to a popular section wait in turn for its row lock. Without a gate, seats go to whoever retries most, not whoever came first.
+When a registration round opens, 20,000 students arrive, 90 % in the first 60 s, and [product](../core/product.md) admits them through a waiting room. Under ADR-0016, one submission sends a student's chosen sections, each claimed by the conditional update of [ADR-0005](0005-claim-seats-with-an-atomic-conditional-update.md). Submissions to a popular section queue for its row lock. Without a gate, seats go to whoever retries most, not whoever came first.
 
 Constraints:
 
@@ -42,7 +42,7 @@ Settings:
 
 - Project each round's configuration and student list from their owner's events (CORE-10), so a join reads one local row.
 - Read per round the opening time, M, N, a claim window, the admission length, and a wait before joining again. Assumption: 2 minutes, 20 minutes and no wait are fair defaults.
-- M or N may be unlimited; with both, a join admits at once. Their defaults are the highest that keep submission p99 under 300 ms in k6.
+- M or N may be unlimited; with both, a join admits at once. Defaults are the highest keeping submission p99 under 300 ms in k6.
 
 Joining:
 
@@ -60,18 +60,18 @@ The software development kit (SDK) shows the student's number minus the mark, on
 
 Submission:
 
-- The gateway checks the ticket in `X-Admission-Ticket`: signature, expiry, and `sub` and tenant against the student ticket. Otherwise it answers `403` `ADMISSION_REQUIRED`.
-- `seat-inventory-service` publishes an event per submission (ADR-0016), saying whether every section was registered. If so, the waiting room ends the admission, consuming each `eventId` once (CORE-19).
+- The gateway checks the ticket in `X-Admission-Ticket`: signature, expiry, and `sub` and tenant against the student ticket. It passes the ticket's round on, which `seat-inventory-service` compares with the submission's. Any failure gets `403` `ADMISSION_REQUIRED`.
+- `seat-inventory-service` publishes an event per submission (ADR-0016), with each section's outcome. If all registered, the waiting room ends the admission, consuming each `eventId` once (CORE-19).
 - A failed or partial submission keeps the admission, and expiry ends it, so a late event changes nothing.
-- After an admission ends, a join gives a new number after the round's wait.
+- After an admission and the round's wait, a join gives a new number.
 
-The SDK and the demo school add the countdown, a locked page outside the round, and a new join after `ADMISSION_REQUIRED`.
+The SDK and demo school add the countdown, a locked page outside the round, and a new join after `ADMISSION_REQUIRED`.
 
 ## Consequences
 
 Better:
 
-- Seats go in order of arrival, not to whoever retries most.
+- Seats go in order of arrival.
 - Each round admits within its own limits, so one tenant's peak spares the others.
 
 Worse:
