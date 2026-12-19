@@ -16,8 +16,8 @@ paths:
         A school's server calls it after the student signs in at the school, and hands the ticket to the student's
         browser, which sends it to the gateway as a bearer token (ADR-0012). Each call issues a new ticket with a new
         `jti`; a repeated, retried or concurrent call only issues more tickets and changes nothing else, so a caller
-        may retry after a lost response. Deviation from CORE-11: neither the API key nor the ticket names a school
-        yet. The tenant decision adds a school to the ticket as a new claim, an addition under API-22.
+        may retry after a lost response. The ticket names the tenant of the API key in its `tenant` claim (CORE-11,
+        ADR-0015).
       security:
         - schoolSystem: []
       requestBody:
@@ -52,11 +52,10 @@ paths:
       summary: Renew the calling student's ticket before it expires
       description: >
         The SDK in the student's browser calls it when about 5 minutes of its ticket are left, with jitter and
-        backoff, so renewals never reach the school's server (ADR-0012). The new ticket copies `sub`, `azp` and
-        `auth_time`, gets a new `jti`, and expires 15 minutes later, but never later than 2 hours after `auth_time`.
-        A repeated, retried or concurrent call only issues more tickets and changes nothing else; the old ticket
-        stays valid until its own `exp`. Deviation from CORE-11, as for `createStudentTicket`: the ticket names no
-        school yet.
+        backoff, so renewals never reach the school's server (ADR-0012). The new ticket copies `sub`, `azp`, `tenant`
+        and `auth_time`, gets a new `jti`, and expires 15 minutes later, but never later than 2 hours after
+        `auth_time`. A repeated, retried or concurrent call only issues more tickets and changes nothing else; the
+        old ticket stays valid until its own `exp`.
       security:
         - studentTicket: []
       responses:
@@ -189,13 +188,15 @@ components:
           description: >
             A JWT signed with RS256 by `auth-service`, which the gateway verifies against the JWKS. Its claims are
             `iss`, `sub` set to `studentId`, `aud` set to `gateway`, `scope` set to `student`, `azp` set to the ID of
-            the API key that asked for the first ticket, `auth_time` set to when that ticket was issued, `iat`, `exp`
-            and `jti`. The gateway accepts only a ticket whose `scope` holds `student` on an operation for students.
+            the API key that asked for the first ticket, `tenant` set to the ID of that key's tenant, `auth_time` set
+            to when that ticket was issued, `iat`, `exp` and `jti`. The gateway accepts only a ticket whose `scope`
+            holds `student` on an operation for students, and passes its `tenant` in `X-Internal-Tenant-Id`.
           example: "eyJhbGciOiJSUzI1NiIsImtpZCI6ImF1dGgta2V5LTEifQ.\
             eyJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjgwODIvb2F1dGgyL2p3a3MiLCJzdWIiOiI3ZjFjMmE0ZS0zYjVkLTRlNmYtOGE5Yi0wYzFk\
             MmUzZjRhNWIiLCJhdWQiOiJnYXRld2F5Iiwic2NvcGUiOiJzdHVkZW50IiwiYXpwIjoiNWQzZThmMWEtMmI0Yy00ZDZlLTlmMGEtN2I4\
-            YzlkMGUxZjJhIiwiYXV0aF90aW1lIjoxNzk2MzcxMjAwLCJpYXQiOjE3OTYzNzEyMDAsImV4cCI6MTc5NjM3MjEwMCwianRpIjoiM2M5\
-            ZTFmMmEtNWI3ZC00YzhlLTlmMGEtMWIyYzNkNGU1ZjYwIn0.ZXhhbXBsZS1zaWduYXR1cmUtbm90LXZhbGlk"
+            YzlkMGUxZjJhIiwidGVuYW50IjoiNGI4ZTJmMWMtNmEzZC00YzdlLTlmMGItMWQyYTNjNGU1ZjYwIiwiYXV0aF90aW1lIjoxNzk2Mzcx\
+            MjAwLCJpYXQiOjE3OTYzNzEyMDAsImV4cCI6MTc5NjM3MjEwMCwianRpIjoiM2M5ZTFmMmEtNWI3ZC00YzhlLTlmMGEtMWIyYzNkNGU1\
+            ZjYwIn0.ZXhhbXBsZS1zaWduYXR1cmUtbm90LXZhbGlk"
         expiresAt:
           type: string
           format: date-time

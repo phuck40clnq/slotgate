@@ -6,8 +6,9 @@ components:
       name: X-Api-Key
       description: >
         The API key of a school's server: `sg_sandbox_` or `sg_live_`, then 43 base64url characters, as in
-        `sg_sandbox_q3Vb0fJ9xKcT2mWnR8sYp4LdA6hEuZ1oGiN5tC7vB-w`. The platform creates it and shows it once. The
-        gateway forwards this header untouched, and `auth-service` checks it (ADR-0012). A school's server never sends
+        `sg_sandbox_q3Vb0fJ9xKcT2mWnR8sYp4LdA6hEuZ1oGiN5tC7vB-w`. The platform creates it for one tenant and shows it
+        once (ADR-0015). The gateway forwards this header untouched, and `auth-service` checks it (ADR-0012). A school's
+        server never sends
         the key in `Authorization`, because the gateway reads every `Bearer` value there as a token and answers `401`.
 
   parameters:
@@ -36,3 +37,16 @@ components:
         type: string
         format: uuid
       example: "00000000-0000-0000-0000-00000000000a"
+
+    InternalTenantId:
+      name: X-Internal-Tenant-Id
+      in: header
+      required: true
+      description: >
+        The ID of the caller's tenant, which the gateway sets to the `tenant` claim of the verified token, replacing
+        any value the client sent, as it does for `X-Internal-User-Id` (API-16). A service sets the tenant of each
+        transaction from this header, so a request reaches only that tenant's data (CORE-11, CORE-12, ADR-0015).
+      schema:
+        type: string
+        format: uuid
+      example: "4b8e2f1c-6a3d-4c7e-9f0b-1d2a3c4e5f60"
