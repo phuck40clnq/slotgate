@@ -995,9 +995,10 @@ components:
         - ALL_TOGETHER
         - AT_MOST_ONE
       description: >
-        `ALL_TOGETHER`: the sections of a set are registered together or not at all, such as a course's component
-        classes. `AT_MOST_ONE`: a student registers at most one of them, such as one course's sections. Set codes
-        come from the section import into `seat-inventory-service`.
+        `ALL_TOGETHER`: a student registers and drops the sections of a set together, such as a course's component
+        classes; a section in several such sets needs only one of them complete. `AT_MOST_ONE`: a student registers at
+        most one section of a set, such as one course's sections. Set codes come from the section import into
+        `seat-inventory-service`.
       example: ALL_TOGETHER
 
     SetKindException:
