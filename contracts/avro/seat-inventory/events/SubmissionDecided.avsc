@@ -2,7 +2,7 @@
   "type": "record",
   "name": "SubmissionDecided",
   "namespace": "com.example.seatinventory.events",
-  "doc": "A student's submission was decided: each section sent was registered or rejected. Published on seat-inventory-registration-events, keyed by the student ID, through the transactional outbox.",
+  "doc": "A submission was decided. Published on seat-inventory-registration-events, keyed by the student ID.",
   "fields": [
     {
       "name": "eventId",
@@ -49,7 +49,7 @@
         "items": {
           "type": "record",
           "name": "DecidedSection",
-          "doc": "The outcome of one section sent in the submission",
+          "doc": "The outcome of one section sent; a section registered by an earlier submission is REGISTERED",
           "fields": [
             {
               "name": "sectionId",
@@ -59,7 +59,7 @@
             {
               "name": "outcome",
               "type": "string",
-              "doc": "REGISTERED when the student was registered in the section after the submission, by it or an earlier one; otherwise the error code that rejected it, as in the HTTP response, such as SECTION_FULL. A consumer reads any other value as not registered."
+              "doc": "REGISTERED, or an error code such as SECTION_FULL; any value but REGISTERED means not registered"
             }
           ]
         }
