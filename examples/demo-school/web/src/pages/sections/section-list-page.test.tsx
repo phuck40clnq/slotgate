@@ -3,8 +3,18 @@ import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { SchoolServerError } from '../../app/school-server.ts';
 import { RequireSignIn } from '../../app/sign-in.tsx';
+import { FakeSchoolServer } from '../../testing/fake-school-server.ts';
 import { FakeSlotGateClient } from '../../testing/fake-slot-gate-client.ts';
-import { aHold, anErrorBody, aSection, aStudentHold, sectionList, studentHoldList } from '../../testing/fixtures.ts';
+import {
+  aCatalog,
+  aCatalogSection,
+  aHold,
+  anErrorBody,
+  aSection,
+  aStudentHold,
+  sectionList,
+  studentHoldList,
+} from '../../testing/fixtures.ts';
 import { renderPage, renderRoutes } from '../../testing/render-page.tsx';
 import { SectionListPage } from './section-list-page.tsx';
 
@@ -16,13 +26,85 @@ function aClientWithoutHolds(): FakeSlotGateClient {
 }
 
 describe('SectionListPage', () => {
-  it('lists each section with its code, title, seats left and capacity', async () => {
+  it("lists each section with its code, title, the school's data on it, seats left and capacity", async () => {
     const client = aClientWithoutHolds();
     client.listsSections(sectionList(aSection({ code: 'SIM101 1', title: 'Nhập môn lập trình' })));
 
     renderPage(<SectionListPage />, { client });
 
-    expect(await screen.findByRole('row', { name: 'SIM101 1 Nhập môn lập trình 42 60 Giữ chỗ' })).toBeDefined();
+    expect(
+      await screen.findByRole('row', {
+        name: 'SIM101 1 Nhập môn lập trình 3 Thứ 2, tiết 1–3, P101 Giảng viên Demo 01 1.500.000 42 60 Giữ chỗ',
+      }),
+    ).toBeDefined();
+  });
+
+  it('writes each weekly meeting of a section that meets more than once a week', async () => {
+    const client = aClientWithoutHolds();
+    client.listsSections(sectionList(aSection({ code: 'SIM201 1', title: 'Cơ sở dữ liệu' })));
+    const schoolServer = new FakeSchoolServer();
+    schoolServer.catalog = aCatalog(
+      aCatalogSection({
+        code: 'SIM201 1',
+        meetings: [
+          { day: 3, firstPeriod: 1, lastPeriod: 3, room: 'P201' },
+          { day: 5, firstPeriod: 1, lastPeriod: 2, room: 'P201' },
+        ],
+      }),
+    );
+
+    renderPage(<SectionListPage />, { client, schoolServer });
+
+    expect(
+      await screen.findByRole('row', { name: /^SIM201 1 .* Thứ 3, tiết 1–3, P201; Thứ 5, tiết 1–2, P201 / }),
+    ).toBeDefined();
+  });
+
+  it('shows dashes for the school data of a section that the catalog of the school does not hold', async () => {
+    const client = aClientWithoutHolds();
+    client.listsSections(sectionList(aSection({ code: 'load-m1206-001', title: 'Lớp thử tải' })));
+
+    renderPage(<SectionListPage />, { client });
+
+    await screen.findByText(/^Đợt này bạn đăng ký được/);
+    expect(await screen.findByRole('row', { name: 'load-m1206-001 Lớp thử tải — — — — 42 60 Giữ chỗ' })).toBeDefined();
+  });
+
+  it('tells how many credits the student may register for in the round', async () => {
+    const client = aClientWithoutHolds();
+    client.listsSections(sectionList(aSection()));
+
+    renderPage(<SectionListPage />, { client });
+
+    expect(await screen.findByText('Đợt này bạn đăng ký được từ 14 đến 25 tín chỉ.')).toBeDefined();
+  });
+
+  it('keeps the list of Slot Gate when the catalog of the school fails to load, and explains why', async () => {
+    const client = aClientWithoutHolds();
+    client.listsSections(sectionList(aSection({ code: 'SIM101 1', title: 'Nhập môn lập trình' })));
+    const schoolServer = new FakeSchoolServer();
+    schoolServer.catalogFailure = new SchoolServerError(503, 'CATALOG_UNAVAILABLE');
+
+    renderPage(<SectionListPage />, { client, schoolServer });
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Không tải được thông tin lớp của Trường Demo (mã lỗi CATALOG_UNAVAILABLE).',
+    );
+    expect(await screen.findByRole('row', { name: 'SIM101 1 Nhập môn lập trình — — — — 42 60 Giữ chỗ' })).toBeDefined();
+  });
+
+  it('fills the school data after a retry once the school answers again', async () => {
+    const client = aClientWithoutHolds();
+    client.listsSections(sectionList(aSection()));
+    const schoolServer = new FakeSchoolServer();
+    schoolServer.catalogFailure = new SchoolServerError(503, 'CATALOG_UNAVAILABLE');
+    renderPage(<SectionListPage />, { client, schoolServer });
+    const retry = await screen.findByRole('button', { name: 'Thử lại' });
+    schoolServer.catalogFailure = undefined;
+
+    fireEvent.click(retry);
+
+    expect(await screen.findByText('Đợt này bạn đăng ký được từ 14 đến 25 tín chỉ.')).toBeDefined();
   });
 
   it('marks a section without seats left as full', async () => {
@@ -31,7 +113,9 @@ describe('SectionListPage', () => {
 
     renderPage(<SectionListPage />, { client });
 
-    expect(await screen.findByRole('row', { name: 'SIM102 1 Cấu trúc dữ liệu Hết chỗ 60 Giữ chỗ' })).toBeDefined();
+    expect(
+      await screen.findByRole('row', { name: 'SIM102 1 Cấu trúc dữ liệu — — — — Hết chỗ 60 Giữ chỗ' }),
+    ).toBeDefined();
   });
 
   it('says so when no section is open', async () => {

@@ -1,4 +1,5 @@
 import type { ErrorResponse, SeatHold, Section, SectionList, StudentHold, StudentHoldList } from '@slotgate/sdk';
+import type { Catalog, CatalogSection } from '../app/school-server.ts';
 
 /** The same hold as `aHold`, as the list of the student's current holds gives it. */
 export function aStudentHold(overrides: Partial<StudentHold> = {}): StudentHold {
@@ -45,6 +46,23 @@ export function aSection(overrides: Partial<Section> = {}): Section {
 
 export function sectionList(...sections: Section[]): SectionList {
   return { sections };
+}
+
+/** The school's own data on the section of `aSection`, joined to it by code. */
+export function aCatalogSection(overrides: Partial<CatalogSection> = {}): CatalogSection {
+  return {
+    code: 'SIM101 1',
+    courseCode: 'SIM101',
+    credits: 3,
+    lecturer: 'Giảng viên Demo 01',
+    tuition: 1_500_000,
+    meetings: [{ day: 2, firstPeriod: 1, lastPeriod: 3, room: 'P101' }],
+    ...overrides,
+  };
+}
+
+export function aCatalog(...sections: CatalogSection[]): Catalog {
+  return { timeZone: 'Asia/Ho_Chi_Minh', credits: { min: 14, max: 25 }, sections };
 }
 
 export function anErrorBody(code: string): ErrorResponse {

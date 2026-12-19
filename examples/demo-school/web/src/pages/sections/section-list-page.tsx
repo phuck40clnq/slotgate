@@ -1,8 +1,16 @@
 import type { Section } from '@slotgate/sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  describeCatalogFailure,
+  describeMeeting,
+  formatDong,
+  type IndexedCatalog,
+  useCatalog,
+} from '../../app/catalog.ts';
 import { describeFailure, type Failure, FailureNotice, isApiError } from '../../app/failure-notice.tsx';
 import { shouldRetry } from '../../app/query-client.ts';
 import { sectionsKey, studentHoldsKey } from '../../app/query-keys.ts';
+import type { CatalogSection } from '../../app/school-server.ts';
 import { useSlotGate } from '../../app/slot-gate.tsx';
 import { SelectedHolds } from './selected-holds.tsx';
 
@@ -14,6 +22,8 @@ export function SectionListPage() {
     queryFn: ({ signal }) => client.listSections({ signal }),
   });
   const holding = useHoldSeat();
+  // The seats come from Slot Gate and the rest of each row from the school, so the list does not wait for the catalog.
+  const catalog = useCatalog();
   return (
     <section aria-labelledby="sections-heading">
       <h1 id="sections-heading">Danh sách lớp học phần</h1>
@@ -21,6 +31,14 @@ export function SectionListPage() {
         Bấm “Giữ chỗ” là Slot Gate giữ chỗ cho bạn ngay, trong vài phút. Bấm “Xác nhận đăng ký” để đăng ký chính thức
         các lớp đã chọn.
       </p>
+      {catalog.isSuccess && (
+        <p>
+          Đợt này bạn đăng ký được từ {catalog.data.credits.min} đến {catalog.data.credits.max} tín chỉ.
+        </p>
+      )}
+      {catalog.isError && (
+        <FailureNotice failure={describeCatalogFailure(catalog.error)} onRetry={() => catalog.refetch()} />
+      )}
       {holding.status === 'error' && (
         <FailureNotice
           failure={describeHoldFailure(holding.error, holding.variables)}
@@ -42,6 +60,7 @@ export function SectionListPage() {
             return (
               <SectionTable
                 sections={sections.data.sections}
+                catalog={catalog.data}
                 holdingSectionId={holding.isPending ? holding.variables.sectionId : undefined}
                 onHold={(section) => holding.mutate(section)}
               />
@@ -78,10 +97,12 @@ function useHoldSeat() {
 
 function SectionTable({
   sections,
+  catalog,
   holdingSectionId,
   onHold,
 }: {
   readonly sections: readonly Section[];
+  readonly catalog: IndexedCatalog | undefined;
   readonly holdingSectionId: string | undefined;
   readonly onHold: (section: Section) => void;
 }) {
@@ -95,6 +116,10 @@ function SectionTable({
         <tr>
           <th scope="col">Mã lớp</th>
           <th scope="col">Tên học phần</th>
+          <th scope="col">Tín chỉ</th>
+          <th scope="col">Lịch học</th>
+          <th scope="col">Giảng viên</th>
+          <th scope="col">Học phí (đồng)</th>
           <th scope="col">Còn trống</th>
           <th scope="col">Sĩ số</th>
           <th scope="col">Đăng ký</th>
@@ -107,6 +132,7 @@ function SectionTable({
             <tr key={section.sectionId}>
               <td>{section.code}</td>
               <td>{section.title}</td>
+              <CatalogCells entry={catalog?.byCode.get(section.code)} />
               <td>{section.seatsLeft === 0 ? 'Hết chỗ' : section.seatsLeft}</td>
               <td>{section.capacity}</td>
               <td>
@@ -124,6 +150,28 @@ function SectionTable({
         })}
       </tbody>
     </table>
+  );
+}
+
+/** The school's own data on a section, or dashes for a section that its catalog does not hold or has not sent yet. */
+function CatalogCells({ entry }: { readonly entry: CatalogSection | undefined }) {
+  if (entry === undefined) {
+    return (
+      <>
+        <td>—</td>
+        <td>—</td>
+        <td>—</td>
+        <td>—</td>
+      </>
+    );
+  }
+  return (
+    <>
+      <td>{entry.credits}</td>
+      <td>{entry.meetings.map(describeMeeting).join('; ')}</td>
+      <td>{entry.lecturer}</td>
+      <td>{formatDong(entry.tuition)}</td>
+    </>
   );
 }
 

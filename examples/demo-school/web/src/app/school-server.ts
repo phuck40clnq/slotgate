@@ -22,6 +22,36 @@ export interface Ticket {
   readonly expiresAt: string;
 }
 
+/** A day of the week: 2 for Monday to 7 for Saturday, as Vietnamese timetables write "Thứ 2" to "Thứ 7". */
+export type Weekday = 2 | 3 | 4 | 5 | 6 | 7;
+
+/** When and where a section meets each week. */
+export interface Meeting {
+  readonly day: Weekday;
+  readonly firstPeriod: number;
+  readonly lastPeriod: number;
+  readonly room: string;
+}
+
+/** The school's own data on one section, joined to the section of Slot Gate by `code`. */
+export interface CatalogSection {
+  readonly code: string;
+  /** Shared by every section of one course. */
+  readonly courseCode: string;
+  readonly credits: number;
+  readonly lecturer: string;
+  /** In Vietnamese đồng. */
+  readonly tuition: number;
+  readonly meetings: readonly Meeting[];
+}
+
+/** The school's data for its registration round: the time zone it shows dates in, the credits allowed, its sections. */
+export interface Catalog {
+  readonly timeZone: string;
+  readonly credits: { readonly min: number; readonly max: number };
+  readonly sections: readonly CatalogSection[];
+}
+
 /** Who the session cookie names, if anyone; the query cache cannot hold `undefined`. */
 export type Session = { readonly kind: 'signed-out' } | { readonly kind: 'signed-in'; readonly student: Student };
 
@@ -32,6 +62,7 @@ export interface SchoolServer {
   signIn(username: string, password: string): Promise<boolean>;
   signOut(): Promise<void>;
   issueTicket(signal?: AbortSignal): Promise<Ticket>;
+  readCatalog(signal?: AbortSignal): Promise<Catalog>;
 }
 
 /** Calls the server at `origin`, sending its session cookie with every call. */
@@ -65,6 +96,7 @@ export function createSchoolServer(origin: string): SchoolServer {
       await bodyOf<undefined>(await call('/api/session', { method: 'DELETE' }));
     },
     issueTicket: async (signal) => bodyOf<Ticket>(await call('/api/tickets', { method: 'POST', signal })),
+    readCatalog: async (signal) => bodyOf<Catalog>(await call('/api/catalog', { signal })),
   };
 }
 

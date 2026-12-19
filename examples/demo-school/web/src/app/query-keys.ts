@@ -2,3 +2,5 @@
 export const sectionsKey = ['sections'] as const;
 
 export const studentHoldsKey = ['student-holds'] as const;
+
+export const catalogKey = ['catalog'] as const;
