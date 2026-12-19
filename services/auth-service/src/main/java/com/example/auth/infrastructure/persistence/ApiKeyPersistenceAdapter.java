@@ -41,9 +41,9 @@ public class ApiKeyPersistenceAdapter implements ApiKeyRepositoryPort {
     }
 
     @Override
-    public Optional<ApiKey> findById(UUID id) {
+    public Optional<ApiKey> findByIdForUpdate(UUID id) {
         try {
-            return repository.findById(id).map(JpaApiKeyEntity::toDomain);
+            return repository.findForUpdateById(id).map(JpaApiKeyEntity::toDomain);
         } catch (DataAccessException exception) {
             throw new InfrastructureException(AuthInfrasErrorCode.DATABASE_UNAVAILABLE, exception);
         }

@@ -34,7 +34,7 @@ class RevokeApiKeyServiceTest {
         RevokeApiKeyResult result = service.revoke(new RevokeApiKeyCommand(apiKey.getId()));
 
         assertThat(result).isEqualTo(new RevokeApiKeyResult(apiKey.getId(), apiKey.getKeyPrefix(), NOW));
-        assertThat(apiKeys.findById(apiKey.getId())).get()
+        assertThat(apiKeys.findByHash(apiKey.getKeyHash())).get()
             .returns(new ApiKeyState.Revoked(NOW), ApiKey::getState);
     }
 
@@ -46,7 +46,7 @@ class RevokeApiKeyServiceTest {
         RevokeApiKeyResult result = service.revoke(new RevokeApiKeyCommand(apiKey.getId()));
 
         assertThat(result.revokedAt()).isEqualTo(ApiKeyFixtures.REVOKED_AT);
-        assertThat(apiKeys.findById(apiKey.getId())).get()
+        assertThat(apiKeys.findByHash(apiKey.getKeyHash())).get()
             .returns(new ApiKeyState.Revoked(ApiKeyFixtures.REVOKED_AT), ApiKey::getState);
     }
 

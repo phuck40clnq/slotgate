@@ -73,6 +73,7 @@ This needs no Docker and no running database: the integration tests start their 
 - `DatabaseCredentialsIT`: `dev` and `prod` take the database and its credentials from the environment only
 - `SecurityConfigIT`: over HTTP, register, login, `GET /oauth2/jwks` and `GET /actuator/health` pass the security chain, every other path and method gets `404` `RESOURCE_NOT_FOUND` with its request ID, and no default user exists
 - `ApiKeyCommandsIT`: in the test JVM, whose output is no terminal, `create-api-key` refuses and stores nothing; `revoke-api-key` revokes a key or fails with `API_KEY_NOT_FOUND`; wrong arguments store nothing and are not logged
+- `RevokeApiKeyConcurrencyIT`: 2 and 50 parallel revocations of one key all report the one revocation time that the database keeps
 - `ApiKeyCommandsInTerminalIT`: in a JVM of its own under a pseudo-terminal from `script`, `create-api-key` prints only the key, stores its hash, and logs no key to the console or the log file
 - `SystemConsoleTerminalIT`: run in a JVM of its own with output redirected to a file, `create-api-key` refuses and stores no key, also when `jdk.console` names another console provider
 

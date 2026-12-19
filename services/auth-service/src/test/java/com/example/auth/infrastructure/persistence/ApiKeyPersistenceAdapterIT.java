@@ -10,6 +10,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.example.auth.common.error.AuthInfrasErrorCode;
 import com.example.auth.common.exception.InfrastructureException;
@@ -23,6 +24,7 @@ class ApiKeyPersistenceAdapterIT extends PostgresIntegrationTest {
 
     private final ApiKeyPersistenceAdapter adapter;
     private final JdbcTemplate jdbc;
+    private final TransactionTemplate transaction;
 
     @Test
     void findsSavedKeyByItsHash() {
@@ -75,7 +77,7 @@ class ApiKeyPersistenceAdapterIT extends PostgresIntegrationTest {
         ApiKey apiKey = ApiKeyFixtures.sandboxKey("00000000-0000-0000-0000-0000000000d6", '6');
         adapter.save(apiKey);
 
-        Optional<ApiKey> found = adapter.findById(apiKey.getId());
+        Optional<ApiKey> found = transaction.execute(status -> adapter.findByIdForUpdate(apiKey.getId()));
 
         assertThat(found).get()
             .returns(ApiKeyFixtures.hash('6'), ApiKey::getKeyHash)
@@ -84,7 +86,9 @@ class ApiKeyPersistenceAdapterIT extends PostgresIntegrationTest {
 
     @Test
     void findsNoKeyForUnknownId() {
-        Optional<ApiKey> found = adapter.findById(UUID.fromString("00000000-0000-0000-0000-0000000000df"));
+        UUID unknownId = UUID.fromString("00000000-0000-0000-0000-0000000000df");
+
+        Optional<ApiKey> found = transaction.execute(status -> adapter.findByIdForUpdate(unknownId));
 
         assertThat(found).isEmpty();
     }

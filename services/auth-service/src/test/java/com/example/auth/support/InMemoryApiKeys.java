@@ -26,7 +26,7 @@ public final class InMemoryApiKeys implements ApiKeyRepositoryPort {
     }
 
     @Override
-    public Optional<ApiKey> findById(UUID id) {
+    public Optional<ApiKey> findByIdForUpdate(UUID id) {
         return Optional.ofNullable(keys.get(id));
     }
 }

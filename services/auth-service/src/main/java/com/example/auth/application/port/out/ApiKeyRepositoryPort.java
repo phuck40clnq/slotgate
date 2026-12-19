@@ -21,7 +21,8 @@ public interface ApiKeyRepositoryPort {
     Optional<ApiKey> findByHash(String keyHash);
 
     /**
-     * Finds the key with this ID, also a revoked one, so that an operator can revoke a key by the ID it was shown.
+     * Finds the key with this ID, also a revoked one, and locks it until the caller's transaction ends. A concurrent
+     * call for the same key waits for that, then finds the key as the first transaction left it.
      */
-    Optional<ApiKey> findById(UUID id);
+    Optional<ApiKey> findByIdForUpdate(UUID id);
 }

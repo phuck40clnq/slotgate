@@ -26,7 +26,7 @@ public class RevokeApiKeyService implements RevokeApiKeyUseCase {
     @Override
     @Transactional
     public RevokeApiKeyResult revoke(RevokeApiKeyCommand command) {
-        ApiKey revoked = apiKeys.findById(command.id())
+        ApiKey revoked = apiKeys.findByIdForUpdate(command.id())
             .orElseThrow(() -> new BusinessException(
                 AuthBusinessErrorCode.API_KEY_NOT_FOUND, Map.of("id", command.id())))
             .revoke(clock.instant());
