@@ -1,5 +1,6 @@
 import type { Section } from '@slotgate/sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CardTable, type Column } from '../../app/card-table.tsx';
 import {
   describeCatalogFailure,
   describeMeeting,
@@ -109,70 +110,67 @@ function SectionTable({
   if (sections.length === 0) {
     return <p>Chưa có lớp nào mở.</p>;
   }
+  const holdColumn: Column<SectionRow> = {
+    heading: 'Đăng ký',
+    className: 'action',
+    cell: ({ section }) => {
+      const holdingThis = section.sectionId === holdingSectionId;
+      return (
+        <button
+          type="button"
+          aria-label={`${holdingThis ? 'Đang giữ chỗ' : 'Giữ chỗ'} lớp ${section.code}`}
+          disabled={section.seatsLeft === 0 || holdingSectionId !== undefined}
+          onClick={() => onHold(section)}
+        >
+          {holdingThis ? 'Đang giữ chỗ…' : 'Giữ chỗ'}
+        </button>
+      );
+    },
+  };
   return (
-    <table className="section-table">
-      <caption>Các lớp đang mở, xếp theo mã lớp</caption>
-      <thead>
-        <tr>
-          <th scope="col">Mã lớp</th>
-          <th scope="col">Tên học phần</th>
-          <th scope="col">Tín chỉ</th>
-          <th scope="col">Lịch học</th>
-          <th scope="col">Giảng viên</th>
-          <th scope="col">Học phí (đồng)</th>
-          <th scope="col">Còn trống</th>
-          <th scope="col">Sĩ số</th>
-          <th scope="col">Đăng ký</th>
-        </tr>
-      </thead>
-      <tbody>
-        {sections.map((section) => {
-          const holdingThis = section.sectionId === holdingSectionId;
-          return (
-            <tr key={section.sectionId}>
-              <td>{section.code}</td>
-              <td>{section.title}</td>
-              <CatalogCells entry={catalog?.byCode.get(section.code)} />
-              <td>{section.seatsLeft === 0 ? 'Hết chỗ' : section.seatsLeft}</td>
-              <td>{section.capacity}</td>
-              <td>
-                <button
-                  type="button"
-                  aria-label={`${holdingThis ? 'Đang giữ chỗ' : 'Giữ chỗ'} lớp ${section.code}`}
-                  disabled={section.seatsLeft === 0 || holdingSectionId !== undefined}
-                  onClick={() => onHold(section)}
-                >
-                  {holdingThis ? 'Đang giữ chỗ…' : 'Giữ chỗ'}
-                </button>
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <CardTable
+      caption="Các lớp đang mở, xếp theo mã lớp"
+      columns={[...sectionColumns, holdColumn]}
+      rows={sections.map((section) => ({ section, entry: catalog?.byCode.get(section.code) }))}
+      rowKey={({ section }) => section.sectionId}
+    />
   );
 }
 
-/** The school's own data on a section, or dashes for a section that its catalog does not hold or has not sent yet. */
-function CatalogCells({ entry }: { readonly entry: CatalogSection | undefined }) {
-  if (entry === undefined) {
-    return (
-      <>
-        <td>—</td>
-        <td>—</td>
-        <td>—</td>
-        <td>—</td>
-      </>
-    );
+/** An open section with the school's own data on it, if its catalog holds the section and has arrived. */
+interface SectionRow {
+  readonly section: Section;
+  readonly entry: CatalogSection | undefined;
+}
+
+const sectionColumns: readonly Column<SectionRow>[] = [
+  { heading: 'Mã lớp', className: 'code', cell: ({ section }) => section.code },
+  { heading: 'Tên học phần', cell: ({ section }) => section.title },
+  { heading: 'Tín chỉ', className: 'number', cell: ({ entry }) => entry?.credits ?? '—' },
+  {
+    heading: 'Lịch học',
+    className: 'meeting-lines',
+    cell: ({ entry }) => entry?.meetings.map(describeMeeting).join('\n') ?? '—',
+  },
+  { heading: 'Giảng viên', className: 'unbroken', cell: ({ entry }) => entry?.lecturer ?? '—' },
+  {
+    heading: 'Học phí (đồng)',
+    className: 'number',
+    cell: ({ entry }) => (entry === undefined ? '—' : formatDong(entry.tuition)),
+  },
+  { heading: 'Còn trống', className: 'number', cell: ({ section }) => <SeatsLeft seats={section.seatsLeft} /> },
+  { heading: 'Sĩ số', className: 'number', cell: ({ section }) => section.capacity },
+];
+
+// From this many seats down, a section is about to fill up.
+const fewSeats = 5;
+
+/** The seats left, or that there are none. Its colour only repeats what the number or the words say. */
+function SeatsLeft({ seats }: { readonly seats: number }) {
+  if (seats === 0) {
+    return <span className="seats seats-none">Hết chỗ</span>;
   }
-  return (
-    <>
-      <td>{entry.credits}</td>
-      <td>{entry.meetings.map(describeMeeting).join('; ')}</td>
-      <td>{entry.lecturer}</td>
-      <td>{formatDong(entry.tuition)}</td>
-    </>
-  );
+  return <span className={seats <= fewSeats ? 'seats seats-few' : 'seats'}>{seats}</span>;
 }
 
 function describeHoldFailure(error: Error, section: Section): Failure {

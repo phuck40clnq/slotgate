@@ -8,6 +8,34 @@ body {
   margin: 0;
 }
 
+button {
+  align-self: flex-start;
+  padding: 0.3rem 0.9rem;
+  font: inherit;
+  color: #ffffff;
+  background: #1f4e8c;
+  border: 1px solid #1f4e8c;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #173d6e;
+}
+
+button:disabled {
+  color: #5d6977;
+  background: #e4e9ef;
+  border-color: #c3ced9;
+  cursor: not-allowed;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid #1f4e8c;
+  outline-offset: 2px;
+}
+
 .page {
   display: flex;
   flex-direction: column;
@@ -16,7 +44,8 @@ body {
 
 .page-header {
   display: flex;
-  gap: 2rem;
+  flex-wrap: wrap;
+  gap: 0.75rem 2rem;
   align-items: center;
   padding: 0.75rem 1.5rem;
   color: #ffffff;
@@ -25,20 +54,45 @@ body {
 
 .page-header a {
   color: inherit;
+  text-decoration: none;
 }
 
 .school-name {
   font-weight: 700;
-  text-decoration: none;
+}
+
+.page-nav {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.page-nav a {
+  padding: 0.25rem 0;
+  border-bottom: 2px solid transparent;
+}
+
+/* The link of the open page, as NavLink marks it for screen readers too. */
+.page-nav a[aria-current="page"] {
+  border-bottom-color: #ffffff;
 }
 
 .page-main {
   flex: 1;
   width: 100%;
-  max-width: 64rem;
+  /* Wide enough for the nine columns of the list of sections on one line each. */
+  max-width: 88rem;
   margin: 0 auto;
   padding: 1.5rem;
   box-sizing: border-box;
+}
+
+.page-main h1 {
+  margin: 0.5rem 0 0.75rem;
+  font-size: 1.75rem;
+}
+
+.page-main p {
+  margin: 0.35rem 0;
 }
 
 .page-footer {
@@ -50,7 +104,9 @@ body {
 
 .section-table {
   width: 100%;
+  margin-top: 1rem;
   border-collapse: collapse;
+  font-size: 0.95rem;
   background: #ffffff;
 }
 
@@ -62,12 +118,93 @@ body {
 
 .section-table th,
 .section-table td {
-  padding: 0.5rem 0.75rem;
-  border-bottom: 1px solid #d5dce4;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid #d5dce4;
   text-align: left;
+  font-variant-numeric: tabular-nums;
 }
 
-.load-failure,
+.section-table thead th {
+  white-space: nowrap;
+  color: #ffffff;
+  background: #1f4e8c;
+  border-color: #3d689f;
+}
+
+.section-table tfoot {
+  font-weight: 600;
+  background: #e4e9ef;
+}
+
+/* Alternate rows, so that the eye keeps to one row across nine columns. */
+.section-table tbody tr:nth-child(even) {
+  background: #f5f8fb;
+}
+
+.section-table tbody tr:hover {
+  background: #e8f0f9;
+}
+
+.section-table .number {
+  text-align: right;
+}
+
+.section-table td.code {
+  font-weight: 600;
+}
+
+.section-table .code,
+.section-table .unbroken,
+.section-table .action {
+  white-space: nowrap;
+}
+
+/* One weekly meeting a line, so that the day, the periods and the room of a meeting line up across their cells. */
+.section-table .meeting-lines {
+  white-space: pre;
+}
+
+.section-table .hold-soonest td {
+  font-weight: 700;
+  color: #a4262c;
+}
+
+/* The seats left: many, a few, or none. The text says the same without the colour. */
+.seats {
+  display: inline-block;
+  min-width: 1.5rem;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  text-align: center;
+  white-space: nowrap;
+  font-weight: 600;
+  color: #17603a;
+  background: #e0f3e8;
+}
+
+.seats-few {
+  color: #7a4a00;
+  background: #fdf0d5;
+}
+
+.seats-none {
+  color: #8a1f24;
+  background: #fbe3e4;
+}
+
+.load-failure {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  padding: 0.35rem 1rem;
+  font-weight: 600;
+  color: #8a1f24;
+  background: #fdecec;
+  border-left: 4px solid #a4262c;
+  border-radius: 4px;
+}
+
 .sign-in {
   display: flex;
   flex-direction: column;
@@ -81,21 +218,181 @@ body {
   gap: 0.25rem;
 }
 
-button {
-  align-self: flex-start;
-  padding: 0.4rem 1rem;
+.confirm {
+  margin-top: 1rem;
+  padding: 0.5rem 1.4rem;
 }
 
-.section-table [role="timer"] {
-  font-variant-numeric: tabular-nums;
+.account {
+  position: relative;
+  margin-left: auto;
 }
 
-/* One weekly meeting a line, so that the day, the periods and the room of a meeting line up across their cells. */
-.meeting-lines {
-  white-space: pre-line;
+.account-toggle {
+  border-color: #8fabcf;
+  white-space: nowrap;
 }
 
-.hold-soonest td {
-  font-weight: 700;
-  color: #a4262c;
+.account-toggle::after {
+  margin-left: 0.5rem;
+  content: "▾" / "";
+}
+
+.account-toggle[aria-expanded="true"] {
+  background: #173d6e;
+}
+
+.account-items {
+  position: absolute;
+  right: 0;
+  z-index: 1;
+  min-width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.35rem 0;
+  box-sizing: border-box;
+  background: #ffffff;
+  border: 1px solid #d5dce4;
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgb(29 39 51 / 22%);
+}
+
+.account-items button {
+  width: 100%;
+  padding: 0.55rem 1rem;
+  text-align: left;
+  color: #1d2733;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+
+.account-items button:hover {
+  background: #e8f0f9;
+}
+
+/* Inside the menu, whose edge lies on the blue header. */
+.account-items button:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Blue would not show on the blue header. */
+.page-header a:focus-visible,
+.account-toggle:focus-visible {
+  outline-color: #f2b84b;
+}
+
+/* Too narrow for nine columns: each row becomes a card, whose cells name their column. Paper keeps the table. */
+@media screen and (max-width: 70rem) {
+  .section-table,
+  .section-table caption,
+  .section-table tbody,
+  .section-table tfoot,
+  .section-table tfoot th {
+    display: block;
+  }
+
+  .section-table {
+    background: none;
+  }
+
+  /* Out of sight only, so that a screen reader still names the column of a cell. */
+  .section-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .section-table tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+    gap: 0.75rem;
+  }
+
+  .section-table tfoot {
+    margin-top: 0.75rem;
+    background: none;
+  }
+
+  .section-table tr,
+  .section-table tbody tr:nth-child(even) {
+    display: flex;
+    flex-direction: column;
+    padding: 0.75rem 1rem;
+    background: #ffffff;
+    border: 1px solid #d5dce4;
+    border-radius: 8px;
+  }
+
+  .section-table tfoot th,
+  .section-table td {
+    padding: 0.2rem 0;
+    border: 0;
+  }
+
+  .section-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    text-align: right;
+  }
+
+  .section-table td:empty {
+    display: none;
+  }
+
+  /* The heading already names the column to a screen reader, so the label is for the eye only. */
+  .section-table td[data-label]::before {
+    font-weight: 400;
+    text-align: left;
+    white-space: nowrap;
+    color: #4a5868;
+    content: attr(data-label) / "";
+  }
+
+  /* The button says by itself what it does, and lines up with those of the cards beside it. */
+  .section-table td.action {
+    margin-top: auto;
+  }
+
+  .section-table td.action::before {
+    content: none;
+  }
+
+  .section-table .action button {
+    width: 100%;
+    margin-top: 0.4rem;
+    padding: 0.6rem;
+  }
+
+  .confirm {
+    width: 100%;
+    padding: 0.7rem;
+  }
+}
+
+/* On a phone, the pages go under the name of the school and the account. */
+@media (max-width: 40rem) {
+  .page-header,
+  .page-main,
+  .page-footer {
+    padding-right: 1rem;
+    padding-left: 1rem;
+  }
+
+  .page-nav {
+    order: 1;
+    width: 100%;
+  }
+}
+
+/* Browsers leave backgrounds out on paper, where white text would not show. */
+@media print {
+  .page-header,
+  .account-toggle,
+  .section-table thead th {
+    color: #1d2733;
+    background: none;
+  }
 }

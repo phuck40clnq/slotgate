@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { FakeSchoolServer } from '../testing/fake-school-server.ts';
@@ -34,10 +34,24 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Danh sách lớp học phần' })).toBeDefined();
   });
 
-  it('names the signed-in student and signs them out back to the sign-in form', async () => {
+  it('marks the link of the open page in the navigation, and only that link', async () => {
     renderApp();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Đăng xuất' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'Kết quả đăng ký' }));
+
+    await screen.findByRole('heading', { name: 'Kết quả đăng ký' });
+    const links = within(screen.getByRole('navigation', { name: 'Chính' })).getAllByRole('link');
+    expect(links.map((link) => [link.textContent, link.getAttribute('aria-current')])).toEqual([
+      ['Danh sách lớp', null],
+      ['Kết quả đăng ký', 'page'],
+    ]);
+  });
+
+  it('signs the student out from the menu under their name, back to the sign-in form', async () => {
+    renderApp();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sinh viên Demo 01' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
 
     expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeDefined();
   });

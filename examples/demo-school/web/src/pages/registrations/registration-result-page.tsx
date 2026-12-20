@@ -1,5 +1,6 @@
 import type { StudentHold } from '@slotgate/sdk';
 import { useQuery } from '@tanstack/react-query';
+import { CardTable, type Column } from '../../app/card-table.tsx';
 import {
   describeCatalogFailure,
   formatDong,
@@ -9,7 +10,7 @@ import {
 } from '../../app/catalog.ts';
 import { describeFailure, FailureNotice } from '../../app/failure-notice.tsx';
 import { studentHoldsKey } from '../../app/query-keys.ts';
-import type { Meeting } from '../../app/school-server.ts';
+import type { CatalogSection, Meeting } from '../../app/school-server.ts';
 import { useSession } from '../../app/sign-in.tsx';
 import { useSlotGate } from '../../app/slot-gate.tsx';
 
@@ -71,71 +72,65 @@ function ResultTable({
   readonly registered: readonly StudentHold[];
   readonly catalog: IndexedCatalog | undefined;
 }) {
-  const rows = registered.map((hold) => ({ hold, entry: catalog?.byCode.get(hold.sectionCode) }));
+  const rows = registered.map((hold, index) => ({
+    number: index + 1,
+    hold,
+    entry: catalog?.byCode.get(hold.sectionCode),
+  }));
   // A section that the catalog does not hold adds nothing to the totals of the school's data.
   const credits = rows.reduce((sum, { entry }) => sum + (entry?.credits ?? 0), 0);
   const tuition = rows.reduce((sum, { entry }) => sum + (entry?.tuition ?? 0), 0);
   return (
-    <table className="section-table">
-      <caption>Các lớp đã đăng ký, xếp theo mã lớp</caption>
-      <thead>
-        <tr>
-          <th scope="col">STT</th>
-          <th scope="col">Mã môn học</th>
-          <th scope="col">Tên học phần</th>
-          <th scope="col">Tín chỉ</th>
-          <th scope="col">Học phí (đồng)</th>
-          <th scope="col">Mã lớp</th>
-          <th scope="col">Thứ</th>
-          <th scope="col">Tiết</th>
-          <th scope="col">Giảng đường</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map(({ hold, entry }, index) => (
-          <tr key={hold.holdId}>
-            <td>{index + 1}</td>
-            <td>{entry?.courseCode ?? '—'}</td>
-            <td>{hold.sectionTitle}</td>
-            <td>{entry?.credits ?? '—'}</td>
-            <td>{entry === undefined ? '—' : formatDong(entry.tuition)}</td>
-            <td>{hold.sectionCode}</td>
-            <MeetingCells meetings={entry?.meetings} />
-          </tr>
-        ))}
-      </tbody>
-      <tfoot>
-        <tr>
-          <th scope="row" colSpan={3}>
-            Tổng cộng
-          </th>
-          <td>{catalog === undefined ? '—' : credits}</td>
-          <td>{catalog === undefined ? '—' : formatDong(tuition)}</td>
-          <td colSpan={4}>{registered.length} lớp</td>
-        </tr>
-      </tfoot>
-    </table>
+    <CardTable
+      caption="Các lớp đã đăng ký, xếp theo mã lớp"
+      columns={resultColumns}
+      rows={rows}
+      rowKey={({ hold }) => hold.holdId}
+      total={{
+        label: 'Tổng cộng',
+        span: 3,
+        cells: [
+          { heading: 'Tín chỉ', className: 'number', content: catalog === undefined ? '—' : credits },
+          {
+            heading: 'Học phí (đồng)',
+            className: 'number',
+            content: catalog === undefined ? '—' : formatDong(tuition),
+          },
+          { span: 4, content: `${registered.length} lớp` },
+        ],
+      }}
+    />
   );
 }
 
-/** The day, the periods and the room of each weekly meeting, one meeting a line, as a printed timetable lists them. */
-function MeetingCells({ meetings }: { readonly meetings: readonly Meeting[] | undefined }) {
-  if (meetings === undefined) {
-    return (
-      <>
-        <td>—</td>
-        <td>—</td>
-        <td>—</td>
-      </>
-    );
-  }
-  return (
-    <>
-      <td className="meeting-lines">{meetings.map((meeting) => meeting.day).join('\n')}</td>
-      <td className="meeting-lines">
-        {meetings.map((meeting) => `${meeting.firstPeriod}–${meeting.lastPeriod}`).join('\n')}
-      </td>
-      <td className="meeting-lines">{meetings.map((meeting) => meeting.room).join('\n')}</td>
-    </>
-  );
+/** A registered section, numbered as in the list, with the school's own data on it if its catalog holds the section. */
+interface ResultRow {
+  readonly number: number;
+  readonly hold: StudentHold;
+  readonly entry: CatalogSection | undefined;
+}
+
+// The day, the periods and the room of each weekly meeting take one line a meeting, as a printed timetable lists them.
+const resultColumns: readonly Column<ResultRow>[] = [
+  { heading: 'STT', className: 'number', cell: ({ number }) => number },
+  { heading: 'Mã môn học', className: 'unbroken', cell: ({ entry }) => entry?.courseCode ?? '—' },
+  { heading: 'Tên học phần', cell: ({ hold }) => hold.sectionTitle },
+  { heading: 'Tín chỉ', className: 'number', cell: ({ entry }) => entry?.credits ?? '—' },
+  {
+    heading: 'Học phí (đồng)',
+    className: 'number',
+    cell: ({ entry }) => (entry === undefined ? '—' : formatDong(entry.tuition)),
+  },
+  { heading: 'Mã lớp', className: 'code', cell: ({ hold }) => hold.sectionCode },
+  { heading: 'Thứ', className: 'meeting-lines', cell: (row) => meetingLines(row, ({ day }) => day) },
+  {
+    heading: 'Tiết',
+    className: 'meeting-lines',
+    cell: (row) => meetingLines(row, ({ firstPeriod, lastPeriod }) => `${firstPeriod}–${lastPeriod}`),
+  },
+  { heading: 'Giảng đường', className: 'meeting-lines', cell: (row) => meetingLines(row, ({ room }) => room) },
+];
+
+function meetingLines({ entry }: ResultRow, describe: (meeting: Meeting) => string | number): string {
+  return entry?.meetings.map(describe).join('\n') ?? '—';
 }

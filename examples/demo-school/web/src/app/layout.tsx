@@ -1,4 +1,5 @@
-import { Link, Outlet } from 'react-router';
+import { Link, NavLink, Outlet } from 'react-router';
+import { AccountMenu } from './account-menu.tsx';
 import { creditLine } from './credit.ts';
 import { useSession, useSignOut } from './sign-in.tsx';
 
@@ -10,8 +11,10 @@ export function Layout() {
         <Link to="/" className="school-name">
           Trường Demo
         </Link>
-        <nav aria-label="Chính">
-          <Link to="/">Danh sách lớp</Link> <Link to="/registrations">Kết quả đăng ký</Link>
+        {/* NavLink marks the link of the open page with aria-current, which the style sheet also shows. */}
+        <nav aria-label="Chính" className="page-nav">
+          <NavLink to="/">Danh sách lớp</NavLink>
+          <NavLink to="/registrations">Kết quả đăng ký</NavLink>
         </nav>
         <SignedInStudent />
       </header>
@@ -32,11 +35,10 @@ function SignedInStudent() {
     return null;
   }
   return (
-    <p className="signed-in">
-      {session.data.student.displayName}{' '}
+    <AccountMenu name={session.data.student.displayName}>
       <button type="button" onClick={signOut}>
         Đăng xuất
       </button>
-    </p>
+    </AccountMenu>
   );
 }
