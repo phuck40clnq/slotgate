@@ -13,6 +13,10 @@ public final class ApiKeyFixtures {
     public static final Instant CREATED_AT = Instant.parse("2026-12-04T08:00:00Z");
     public static final Instant REVOKED_AT = CREATED_AT.plusSeconds(60);
     public static final String SANDBOX_KEY_PREFIX = "sg_sandbox_Ab3xYz";
+    // A whole sandbox key that starts with SANDBOX_KEY_PREFIX; SANDBOX_KEY_HASH is its SHA-256 from `shasum -a 256`.
+    public static final String SANDBOX_KEY_RANDOM_PART = "Ab3xYz0123456789abcdefghijklmnopqrstuvwxyz_";
+    public static final String SANDBOX_KEY = "sg_sandbox_" + SANDBOX_KEY_RANDOM_PART;
+    public static final String SANDBOX_KEY_HASH = "79dcad2d7c38da64dda79b50296e51170b2c1cea6e38d37fd13f4e30f6382d60";
 
     private ApiKeyFixtures() {
     }

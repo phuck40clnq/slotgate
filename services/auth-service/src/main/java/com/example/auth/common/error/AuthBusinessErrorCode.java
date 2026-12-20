@@ -106,6 +106,17 @@ public enum AuthBusinessErrorCode implements ErrorCode {
     INVALID_CREDENTIALS(
         "INVALID_CREDENTIALS",
         "Authentication failed, password does not match"
+    ),
+    // ----- -----
+
+    // ----- API KEYS -----
+
+    /**
+     * Indicates that no API key has the ID an operator asked to revoke.
+     */
+    API_KEY_NOT_FOUND(
+        "API_KEY_NOT_FOUND",
+        "No API key has this ID"
     );
     // ----- -----
 
