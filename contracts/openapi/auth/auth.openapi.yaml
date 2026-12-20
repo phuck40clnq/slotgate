@@ -3,9 +3,10 @@ info:
   title: Auth API
   version: 1.0.0
   description: >
-    Tickets for the students of a school, issued to the school's server and renewed by the student's browser. The
-    gateway exposes it at `/api/auth` instead of `/api/v1/auth` and asks for no token, so every operation also lists
-    the errors that the gateway answers itself. Only the operations below are described yet.
+    Tickets for the students of a school, issued to the school's server and renewed by the student's browser, and the
+    public keys that verify them. The gateway exposes the paths under `/api/v1/auth` at `/api/auth` and asks for no
+    token there, so each of their operations also lists the errors that the gateway answers itself. Only the
+    operations below are described yet.
 
 paths:
   /api/v1/auth/student-tickets:
@@ -77,6 +78,29 @@ paths:
           $ref: "#/components/responses/ServiceUnavailable"
         "504":
           $ref: "#/components/responses/GatewayTimeout"
+
+  /oauth2/jwks:
+    get:
+      operationId: getJwks
+      summary: Read the public keys that verify the tokens of this service
+      description: >
+        Called by the gateway only, from inside the platform, to verify student tickets and the tokens from `/login`;
+        the gateway never exposes this path (API-07, API-10). It declares no security scheme, because the keys are
+        public. The request changes nothing and may be repeated.
+      security: []
+      responses:
+        "200":
+          description: The public keys, one per signing key in use
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JwksResponse"
+        "500":
+          description: An unexpected failure the caller cannot fix (`INTERNAL_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
 
 components:
   securitySchemes:
@@ -204,3 +228,86 @@ components:
             When the ticket expires, in UTC; the same instant as its `exp` claim, 15 minutes after issue, and for a
             renewed ticket never later than 2 hours after its `auth_time`
           example: "2026-12-04T08:15:00Z"
+
+    JwksResponse:
+      type: object
+      description: A JSON Web Key Set, as RFC 7517 defines it
+      required:
+        - keys
+      properties:
+        keys:
+          type: array
+          minItems: 1
+          description: The public keys; a token names its key in the `kid` of its header
+          items:
+            $ref: "#/components/schemas/JwkResponse"
+          example:
+            - kty: RSA
+              kid: "auth-key-1"
+              use: sig
+              alg: RS256
+              n: "\
+                ool1I5tFVL1U5CB8RgQba7RxbwkvbbBv_R8474vjX7MfYRVGYSFHlzOMPXNfk1if9sNDLELV5xGjKJdviAriVBFtm7piLfR3As02\
+                c6VQlp81aoChV_lxY5hG6f3Dgs69F0Ynggei8CwcHsNcb_c4kthQL6SXLQaNH92HOY5R6HVTrXwbepNHL9vvL7TGPf1K3le4PmIc\
+                cfKdgu0JP6Gm7M_K_8Jv3pyHgfZKgkT5-YbaY6tAzg5Bisy62InOsWo3tFUNJ7S346AsevhBp3ETG6NdD2g4kYmv2kIuTQO8N2Ax\
+                06XMUpS89hXjg2ErDpkzdnV91wU0PuLumgch29_c7w"
+              e: "AQAB"
+
+    JwkResponse:
+      type: object
+      description: The public part of one RSA signing key, with the parameters of RFC 7518 section 6.3.1
+      required:
+        - kty
+        - kid
+        - use
+        - alg
+        - n
+        - e
+      properties:
+        kty:
+          type: string
+          enum:
+            - RSA
+          description: The key type
+          example: RSA
+        kid:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: The ID of the key, as in the header of the tokens it signed
+          example: "auth-key-1"
+        use:
+          type: string
+          enum:
+            - sig
+          description: What the key is for; `sig` means signatures, in the spelling of RFC 7517
+          example: sig
+        alg:
+          type: string
+          enum:
+            - RS256
+          description: The algorithm of the signatures
+          example: RS256
+        n:
+          type: string
+          minLength: 342
+          maxLength: 683
+          pattern: '^[A-Za-z0-9_-]+$'
+          description: >
+            The modulus of the key, as its big-endian bytes in base64url without padding and without a leading zero
+            byte (RFC 7518 section 6.3.1.1): 342 characters for a key of 2048 bits, the least that RS256 allows, and
+            683 for one of 4096 bits. Assumption: no key is longer.
+          example: "\
+            ool1I5tFVL1U5CB8RgQba7RxbwkvbbBv_R8474vjX7MfYRVGYSFHlzOMPXNfk1if9sNDLELV5xGjKJdviAriVBFtm7piLfR3As02c6VQ\
+            lp81aoChV_lxY5hG6f3Dgs69F0Ynggei8CwcHsNcb_c4kthQL6SXLQaNH92HOY5R6HVTrXwbepNHL9vvL7TGPf1K3le4PmIccfKdgu0J\
+            P6Gm7M_K_8Jv3pyHgfZKgkT5-YbaY6tAzg5Bisy62InOsWo3tFUNJ7S346AsevhBp3ETG6NdD2g4kYmv2kIuTQO8N2Ax06XMUpS89hXj\
+            g2ErDpkzdnV91wU0PuLumgch29_c7w"
+        e:
+          type: string
+          minLength: 2
+          maxLength: 43
+          pattern: '^[A-Za-z0-9_-]+$'
+          description: >
+            The public exponent of the key, encoded as `n` is; `AQAB` is 65537. Assumption: no exponent is longer than
+            256 bits.
+          example: "AQAB"
