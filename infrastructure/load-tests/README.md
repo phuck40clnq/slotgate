@@ -16,7 +16,7 @@ The scripts read these variables, passed as `-e NAME=value`:
 | Variable | Read by | Meaning |
 |---|---|---|
 | `RUN_ID` | Both | Names the run, in at most 17 characters; the codes of the sections it opens start with `load-<RUN_ID>-`, so each run needs a new one |
-| `STUDENTS_FILE` | Both | A JSON array of `{"student": "<UUID>", "token": "<token>"}`, where each token is one the gateway accepts and whose `sub` is that student |
+| `STUDENTS_FILE` | Both | A JSON array of `{"student": "<UUID>", "token": "<token>"}`, where each token is one the gateway accepts and whose `sub` is that student. Give an absolute path, because k6 reads a relative one from the folder of the script |
 | `SEAT_INVENTORY_URL`, `GATEWAY_URL` | Both | Default to `http://localhost:8084` and `http://localhost:8080` |
 | `ROUTE` | `gateway-hold-latency.js` | `direct` sends holds to `seat-inventory-service`, `gateway` sends them through the gateway |
 | `VUS` | `gateway-hold-latency.js` | Concurrent virtual users; defaults to `10` |
@@ -29,8 +29,8 @@ The scripts read these variables, passed as `-e NAME=value`:
 Install k6, start `seat-inventory-service`, `auth-service` and the gateway with the `local` profile as their READMEs show, then run each route from the repository root:
 
 ```bash
-k6 run -e ROUTE=direct -e RUN_ID=r1-direct -e STUDENTS_FILE=students.json infrastructure/load-tests/gateway-hold-latency.js
-k6 run -e ROUTE=gateway -e RUN_ID=r1-gateway -e STUDENTS_FILE=students.json infrastructure/load-tests/gateway-hold-latency.js
+k6 run -e ROUTE=direct -e RUN_ID=r1-direct -e STUDENTS_FILE="$PWD/students.json" infrastructure/load-tests/gateway-hold-latency.js
+k6 run -e ROUTE=gateway -e RUN_ID=r1-gateway -e STUDENTS_FILE="$PWD/students.json" infrastructure/load-tests/gateway-hold-latency.js
 ```
 
 The summary line `{ phase:measure }` under `http_req_duration` gives the measured holds; `checks{phase:measure}` fails when a hold did not answer `201`.
@@ -38,7 +38,7 @@ The summary line `{ phase:measure }` under `http_req_duration` gives the measure
 Run the contention with the same services, then compare its result with the database:
 
 ```bash
-k6 run -e RUN_ID=c1 -e SEATS=10 -e STUDENTS_FILE=students.json infrastructure/load-tests/gateway-seat-contention.js
+k6 run -e RUN_ID=c1 -e SEATS=10 -e STUDENTS_FILE="$PWD/students.json" infrastructure/load-tests/gateway-seat-contention.js
 psql -d slotgate_seat_inventory -c "SELECT s.capacity, s.reserved_seats, count(h.id) AS holds, count(DISTINCT h.student_id) AS students FROM section s LEFT JOIN seat_hold h ON h.section_id = s.id WHERE s.code = 'load-c1-contended' GROUP BY s.id"
 ```
 
