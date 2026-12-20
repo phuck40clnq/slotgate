@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeCatalogFailure, describeMeeting, formatDong } from './catalog.ts';
+import { describeCatalogFailure, describeMeeting, formatDong, formatSchoolDate } from './catalog.ts';
 import { SchoolServerError } from './school-server.ts';
 
 describe('describeMeeting', () => {
@@ -17,6 +17,17 @@ describe('formatDong', () => {
     [0, '0'],
   ])('writes %i as %s', (amount, expected) => {
     const text = formatDong(amount);
+
+    expect(text).toBe(expected);
+  });
+});
+
+describe('formatSchoolDate', () => {
+  it.each([
+    ['the same day as in UTC', '2026-11-27T10:00:00Z', '27/11/2026'],
+    ['the next day once it is past midnight at the school', '2026-11-27T18:00:00Z', '28/11/2026'],
+  ])('writes %s', (_case, instant, expected) => {
+    const text = formatSchoolDate(new Date(instant), 'Asia/Ho_Chi_Minh');
 
     expect(text).toBe(expected);
   });

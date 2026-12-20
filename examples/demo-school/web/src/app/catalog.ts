@@ -41,6 +41,12 @@ export function formatDong(amount: number): string {
   return dong.format(amount);
 }
 
+/** The date of `instant` in the time zone of the school, such as "28/11/2026" (TS-14). */
+export function formatSchoolDate(instant: Date, timeZone: string): string {
+  const date = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone });
+  return date.format(instant);
+}
+
 /** Explains a catalog that did not load; the school server answers 401 once the session has expired. */
 export function describeCatalogFailure(error: unknown): Failure {
   const failed = 'Không tải được thông tin lớp của Trường Demo';

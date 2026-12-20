@@ -1,8 +1,18 @@
 import { SlotGateApiError, SlotGateTransportError, type StudentHold } from '@slotgate/sdk';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { SchoolServerError } from '../../app/school-server.ts';
+import { FakeSchoolServer } from '../../testing/fake-school-server.ts';
 import { FakeSlotGateClient } from '../../testing/fake-slot-gate-client.ts';
-import { anErrorBody, aSection, aStudentHold, sectionList, studentHoldList } from '../../testing/fixtures.ts';
+import {
+  aCatalog,
+  aCatalogSection,
+  anErrorBody,
+  aSection,
+  aStudentHold,
+  sectionList,
+  studentHoldList,
+} from '../../testing/fixtures.ts';
 import { renderRoutes } from '../../testing/render-page.tsx';
 
 const resultPath = '/registrations';
@@ -17,6 +27,21 @@ const secondRegisteredHold = aStudentHold({
   status: 'CONFIRMED',
 });
 
+/** A school server whose catalog holds both registered sections. */
+function schoolServerHoldingBoth(): FakeSchoolServer {
+  const schoolServer = new FakeSchoolServer();
+  schoolServer.catalog = aCatalog(
+    aCatalogSection(),
+    aCatalogSection({
+      code: 'SIM102 1',
+      courseCode: 'SIM102',
+      lecturer: 'Giảng viên Demo 03',
+      meetings: [{ day: 2, firstPeriod: 4, lastPeriod: 6, room: 'P103' }],
+    }),
+  );
+  return schoolServer;
+}
+
 function clientListing(...holds: StudentHold[]): FakeSlotGateClient {
   const client = new FakeSlotGateClient();
   client.listsStudentHolds(studentHoldList(...holds));
@@ -24,24 +49,93 @@ function clientListing(...holds: StudentHold[]): FakeSlotGateClient {
 }
 
 describe('RegistrationResultPage', () => {
-  it('numbers each registered section with its code and title, in the order of the list', async () => {
-    renderRoutes(resultPath, { client: clientListing(registeredHold, secondRegisteredHold) });
+  it("numbers each registered section with the school's data on it, in the order of the list", async () => {
+    const client = clientListing(registeredHold, secondRegisteredHold);
 
-    expect(await screen.findByRole('row', { name: '1 SIM101 1 Nhập môn lập trình' })).toBeDefined();
-    expect(screen.getByRole('row', { name: '2 SIM102 1 Cấu trúc dữ liệu' })).toBeDefined();
+    renderRoutes(resultPath, { client, schoolServer: schoolServerHoldingBoth() });
+
+    expect(
+      await screen.findByRole('row', { name: '1 SIM101 Nhập môn lập trình 3 1.500.000 SIM101 1 2 1–3 P101' }),
+    ).toBeDefined();
+    expect(
+      screen.getByRole('row', { name: '2 SIM102 Cấu trúc dữ liệu 3 1.500.000 SIM102 1 2 4–6 P103' }),
+    ).toBeDefined();
   });
 
-  it('counts the registered sections in the total', async () => {
-    renderRoutes(resultPath, { client: clientListing(registeredHold, secondRegisteredHold) });
+  it('totals the credits, the tuition and the registered sections', async () => {
+    const client = clientListing(registeredHold, secondRegisteredHold);
 
-    expect(await screen.findByRole('row', { name: 'Tổng cộng 2 lớp' })).toBeDefined();
+    renderRoutes(resultPath, { client, schoolServer: schoolServerHoldingBoth() });
+
+    expect(await screen.findByRole('row', { name: 'Tổng cộng 6 3.000.000 2 lớp' })).toBeDefined();
   });
 
   it('leaves out a seat that is only held', async () => {
-    renderRoutes(resultPath, { client: clientListing(aStudentHold(), secondRegisteredHold) });
+    const client = clientListing(aStudentHold(), secondRegisteredHold);
 
-    expect(await screen.findByRole('row', { name: '1 SIM102 1 Cấu trúc dữ liệu' })).toBeDefined();
-    expect(screen.getByRole('row', { name: 'Tổng cộng 1 lớp' })).toBeDefined();
+    renderRoutes(resultPath, { client, schoolServer: schoolServerHoldingBoth() });
+
+    expect(
+      await screen.findByRole('row', { name: '1 SIM102 Cấu trúc dữ liệu 3 1.500.000 SIM102 1 2 4–6 P103' }),
+    ).toBeDefined();
+    expect(screen.getByRole('row', { name: 'Tổng cộng 3 1.500.000 1 lớp' })).toBeDefined();
+  });
+
+  it('writes each weekly meeting of a section on a line of its own', async () => {
+    const schoolServer = new FakeSchoolServer();
+    schoolServer.catalog = aCatalog(
+      aCatalogSection({
+        meetings: [
+          { day: 3, firstPeriod: 1, lastPeriod: 3, room: 'P201' },
+          { day: 5, firstPeriod: 1, lastPeriod: 2, room: 'P202' },
+        ],
+      }),
+    );
+
+    renderRoutes(resultPath, { client: clientListing(registeredHold), schoolServer });
+
+    const cells = within(await screen.findByRole('row', { name: /^1 SIM101 / })).getAllByRole('cell');
+    expect(cells.map((cell) => cell.textContent)).toEqual([
+      '1',
+      'SIM101',
+      'Nhập môn lập trình',
+      '3',
+      '1.500.000',
+      'SIM101 1',
+      '3\n5',
+      '1–3\n1–2',
+      'P201\nP202',
+    ]);
+  });
+
+  it('shows dashes for a section that the catalog does not hold, and leaves it out of the totals', async () => {
+    const client = clientListing(registeredHold, secondRegisteredHold);
+
+    renderRoutes(resultPath, { client });
+
+    expect(await screen.findByRole('row', { name: '2 — Cấu trúc dữ liệu — — SIM102 1 — — —' })).toBeDefined();
+    expect(await screen.findByRole('row', { name: 'Tổng cộng 3 1.500.000 2 lớp' })).toBeDefined();
+  });
+
+  it('dates the result by the clock of Slot Gate, in the time zone of the school', async () => {
+    const client = clientListing(registeredHold);
+    client.setServerTime('2026-11-27T18:00:00Z');
+
+    renderRoutes(resultPath, { client });
+
+    expect(await screen.findByText('Ngày xem: 28/11/2026')).toBeDefined();
+  });
+
+  it('keeps the result of Slot Gate when the catalog of the school fails to load, and explains why', async () => {
+    const schoolServer = new FakeSchoolServer();
+    schoolServer.catalogFailure = new SchoolServerError(503, 'CATALOG_UNAVAILABLE');
+
+    renderRoutes(resultPath, { client: clientListing(registeredHold), schoolServer });
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Không tải được thông tin lớp của Trường Demo (mã lỗi CATALOG_UNAVAILABLE).',
+    );
+    expect(await screen.findByRole('row', { name: 'Tổng cộng — — 1 lớp' })).toBeDefined();
   });
 
   it('says so when no section is registered', async () => {
@@ -85,7 +179,9 @@ describe('RegistrationResultPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Thử lại' }));
 
-    expect(await screen.findByRole('row', { name: '1 SIM101 1 Nhập môn lập trình' })).toBeDefined();
+    expect(
+      await screen.findByRole('row', { name: '1 SIM101 Nhập môn lập trình 3 1.500.000 SIM101 1 2 1–3 P101' }),
+    ).toBeDefined();
   });
 
   it('opens from the link in the header', async () => {
