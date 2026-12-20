@@ -100,17 +100,18 @@ class RegisterUserServiceTest {
     }
 
     @ParameterizedTest
-    @MethodSource("blankEmailOrEmptyPassword")
-    void rejectsABlankEmailOrAnEmptyPassword(String email, String password) {
+    @MethodSource("blankEmailOrPassword")
+    void rejectsABlankEmailOrPassword(String email, String password) {
         assertThatThrownBy(() -> service.register(new RegisterUserCommand(email, password)))
             .isInstanceOf(BusinessException.class)
             .hasFieldOrPropertyWithValue("errorCode", AuthBusinessErrorCode.INVALID_REGISTER_COMMAND);
     }
 
-    static Stream<Arguments> blankEmailOrEmptyPassword() {
+    static Stream<Arguments> blankEmailOrPassword() {
         return Stream.of(
             arguments("", AuthUserFixtures.PASSWORD),
             arguments("   ", AuthUserFixtures.PASSWORD),
-            arguments(EMAIL, ""));
+            arguments(EMAIL, ""),
+            arguments(EMAIL, "   "));
     }
 }

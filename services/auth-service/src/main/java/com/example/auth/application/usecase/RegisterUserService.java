@@ -132,7 +132,7 @@ public class RegisterUserService implements RegisterUserUseCase {
                 AuthBusinessErrorCode.INVALID_REGISTER_COMMAND
             );
         }
-        if (command.password() == null || command.password().length() < 1) {
+        if (command.password() == null || command.password().isBlank()) {
             throw new BusinessException(
                 AuthBusinessErrorCode.INVALID_REGISTER_COMMAND
             );
