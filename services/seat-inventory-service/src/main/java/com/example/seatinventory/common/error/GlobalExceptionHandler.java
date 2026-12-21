@@ -1,5 +1,6 @@
 package com.example.seatinventory.common.error;
 
+import java.net.SocketTimeoutException;
 import java.sql.SQLException;
 import java.util.Objects;
 import java.util.Set;
@@ -7,6 +8,7 @@ import java.util.stream.Stream;
 
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.transaction.CannotCreateTransactionException;
@@ -15,7 +17,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.util.DisconnectedClientHelper;
 
 import com.example.seatinventory.common.exception.BusinessException;
 
@@ -34,9 +38,7 @@ public class GlobalExceptionHandler {
     ResponseEntity<ErrorResponse> handleBusiness(BusinessException exception) {
         log.warn("Business rule rejected the request: code={}, params={}",
             exception.getErrorCode(), exception.getParams());
-        return ResponseEntity
-            .status(exception.getErrorCode().getStatus())
-            .body(ErrorResponse.from(exception.getErrorCode()));
+        return answer(exception.getErrorCode().getStatus(), ErrorResponse.from(exception.getErrorCode()));
     }
 
     @ExceptionHandler({
@@ -47,7 +49,7 @@ public class GlobalExceptionHandler {
     })
     ResponseEntity<ErrorResponse> handleInvalidRequest(Exception exception) {
         log.warn("Invalid request: {}", exception.getMessage());
-        return ResponseEntity.badRequest().body(ErrorResponse.invalidRequest());
+        return answer(HttpStatus.BAD_REQUEST, ErrorResponse.invalidRequest());
     }
 
     @ExceptionHandler({
@@ -56,7 +58,7 @@ public class GlobalExceptionHandler {
     })
     ResponseEntity<ErrorResponse> handleDatabaseUnavailable(Exception exception) {
         log.error("Dependency unavailable: DATABASE_UNAVAILABLE", exception);
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ErrorResponse.serviceUnavailable());
+        return answer(HttpStatus.SERVICE_UNAVAILABLE, ErrorResponse.serviceUnavailable());
     }
 
     @ExceptionHandler(TransactionSystemException.class)
@@ -69,8 +71,26 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     ResponseEntity<ErrorResponse> handleUnexpected(Exception exception) {
+        if (hasCallerLeft(exception)) {
+            // Every page that closes its seat count stream ends here. Nothing failed, and nobody reads an answer.
+            log.debug("Caller left before the response ended");
+            return ResponseEntity.internalServerError().build();
+        }
         log.error("Unexpected failure", exception);
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(ErrorResponse.internal());
+        return answer(HttpStatus.INTERNAL_SERVER_ERROR, ErrorResponse.internal());
+    }
+
+    // Names the type itself: a caller that accepts only text/event-stream would otherwise get a 500 for every error.
+    private static ResponseEntity<ErrorResponse> answer(HttpStatus status, ErrorResponse error) {
+        return ResponseEntity.status(status).contentType(MediaType.APPLICATION_JSON).body(error);
+    }
+
+    // A caller that stopped reading ends in a timeout, of one write or of the whole seat count stream. No other timeout
+    // arrives unwrapped, because this service calls nothing but its database.
+    private static boolean hasCallerLeft(Exception exception) {
+        return exception instanceof SocketTimeoutException
+            || exception instanceof AsyncRequestTimeoutException
+            || DisconnectedClientHelper.isClientDisconnectedException(exception);
     }
 
     // When a rollback fails, Spring keeps the statement's own error as the application exception, which is null

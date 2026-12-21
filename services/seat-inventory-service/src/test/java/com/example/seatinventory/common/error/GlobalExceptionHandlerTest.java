@@ -2,21 +2,30 @@ package com.example.seatinventory.common.error;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.net.SocketTimeoutException;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.transaction.TransactionSystemException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 
 /**
  * Throws each failure from a controller behind Spring MVC, so the test sees which handler Spring picks for it.
@@ -59,7 +68,36 @@ class GlobalExceptionHandlerTest {
             .bodyJson().extractingPath("$.code").isEqualTo("INTERNAL_ERROR");
     }
 
-    private static MockMvcTester failingWith(RuntimeException failure) {
+    @Test
+    void answersInJsonToACallerThatAcceptsOnlyAnEventStream() {
+        MockMvcTester mvc = failingWith(statementOnLostConnection());
+
+        MvcTestResult result = mvc.get().uri("/failure").accept(MediaType.TEXT_EVENT_STREAM).exchange();
+
+        assertThat(result)
+            .hasStatus(HttpStatus.SERVICE_UNAVAILABLE)
+            .hasContentType(MediaType.APPLICATION_JSON)
+            .bodyJson().extractingPath("$.code").isEqualTo("SERVICE_UNAVAILABLE");
+    }
+
+    @ParameterizedTest
+    @MethodSource("writesToACallerThatLeft")
+    @ExtendWith(OutputCaptureExtension.class)
+    void reportsNoFailureWhenTheCallerLeft(Exception failedWrite, CapturedOutput output) {
+        MockMvcTester mvc = failingWith(failedWrite);
+
+        MvcTestResult result = mvc.get().uri("/failure").exchange();
+
+        assertThat(result).body().isEmpty();
+        assertThat(output).doesNotContain("Unexpected failure");
+    }
+
+    private static Stream<Exception> writesToACallerThatLeft() {
+        return Stream.of(
+            new IOException("Broken pipe"), new SocketTimeoutException(), new AsyncRequestTimeoutException());
+    }
+
+    private static MockMvcTester failingWith(Exception failure) {
         return MockMvcTester.of(
             List.of(new FailingController(failure)),
             builder -> builder.setControllerAdvice(new GlobalExceptionHandler()).build());
@@ -85,14 +123,14 @@ class GlobalExceptionHandlerTest {
     }
 
     @RestController
-    record FailingController(RuntimeException failure) {
+    record FailingController(Exception failure) {
 
         FailingController {
             Objects.requireNonNull(failure, "failure");
         }
 
         @GetMapping("/failure")
-        void fail() {
+        void fail() throws Exception {
             throw failure;
         }
     }

@@ -7,6 +7,9 @@ spring:
 seat-hold:
   sweep-enabled: false
 
+seat-stream:
+  read-interval: PT0.1S
+
 logging:
   level:
     '[com.example]': WARN
