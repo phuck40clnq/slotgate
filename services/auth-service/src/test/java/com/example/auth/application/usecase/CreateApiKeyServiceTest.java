@@ -41,8 +41,8 @@ class CreateApiKeyServiceTest {
     void storesAnActiveKeyUnderTheHashOfTheWholeKey() {
         service.create(SANDBOX);
 
-        assertThat(apiKeys.findById(ID)).get()
-            .returns(ApiKeyFixtures.SANDBOX_KEY_HASH, ApiKey::getKeyHash)
+        assertThat(apiKeys.findByHash(ApiKeyFixtures.SANDBOX_KEY_HASH)).get()
+            .returns(ID, ApiKey::getId)
             .returns(ApiKeyFixtures.SANDBOX_KEY_PREFIX, ApiKey::getKeyPrefix)
             .returns(new ApiKeyState.Active(), ApiKey::getState);
     }

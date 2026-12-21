@@ -47,7 +47,7 @@ class ApiKeyCommandsIT extends PostgresIntegrationTest {
         int exitCode = commands.execute(new String[] {"revoke-api-key", apiKey.getId().toString()});
 
         assertThat(exitCode).isEqualTo(ApiKeyCommands.EXIT_SUCCEEDED);
-        assertThat(apiKeys.findById(apiKey.getId())).get()
+        assertThat(apiKeys.findByHash(apiKey.getKeyHash())).get()
             .extracting(ApiKey::getState)
             .isInstanceOf(ApiKeyState.Revoked.class);
     }
