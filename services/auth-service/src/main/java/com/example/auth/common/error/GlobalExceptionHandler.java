@@ -2,6 +2,7 @@ package com.example.auth.common.error;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -46,6 +47,15 @@ public class GlobalExceptionHandler {
     })
     ResponseEntity<?> handleBadRequest(Exception ex) {
         log.error("Bad request", ex);
+        return ResponseEntity
+            .badRequest()
+            .body(ErrorResponse.invalidRequest());
+    }
+
+    // The message of the exception quotes the part of the body that is no JSON, which may be a password (CODE-32).
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<ErrorResponse> handleUnreadableBody() {
+        log.warn("Invalid request: the body is missing or is not the expected JSON");
         return ResponseEntity
             .badRequest()
             .body(ErrorResponse.invalidRequest());
