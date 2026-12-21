@@ -1,0 +1,17 @@
+# The Java images build from the repository root, because every service inherits java-parent from platform/java.
+# Only the paths below enter the build context.
+*
+!platform/java/
+!services/
+!templates/spring-boot-service/
+
+# Build output, logs, editor settings and secrets never enter it, even from those paths.
+**/target/
+**/logs/
+**/*.log
+**/.idea/
+**/.vscode/
+**/.env
+**/.env.*
+**/*.pem
+**/*.key

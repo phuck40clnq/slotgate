@@ -1,4 +1,5 @@
-# The checks every pull request must pass: ./mvnw verify in each Java service, and pnpm run verify.
+# The checks every pull request must pass: ./mvnw verify in each Java service, pnpm run verify, and an image of each
+# Java service that builds and starts.
 name: verify
 
 on:
@@ -66,3 +67,73 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run verify
+
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # user-service has no Dockerfile until its debt is paid.
+      IMAGE_PATHS: >-
+        services/auth-service services/gateway-service services/seat-inventory-service services/test-service
+        templates/spring-boot-service
+      KEYS: services/auth-service/src/main/resources/keys
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Create the databases and the signing keys, as a developer machine does
+        run: |
+          PGPASSWORD=postgres psql --host localhost --username postgres --set ON_ERROR_STOP=1 \
+            --file infrastructure/postgres/create-service-databases.sql
+          mkdir -p "$KEYS" "$RUNNER_TEMP/secrets"
+          openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$KEYS/private.pem"
+          openssl rsa -pubout -in "$KEYS/private.pem" -out "$KEYS/public.pem"
+          # Readable by group 1000 only, as Render mounts a secret file.
+          cp "$KEYS"/*.pem "$RUNNER_TEMP/secrets"
+          chmod 640 "$RUNNER_TEMP"/secrets/*
+          sudo chown root:1000 "$RUNNER_TEMP"/secrets/*
+      # One job builds every image, so that the builds share one set of Maven downloads.
+      - name: Build every image
+        run: |
+          failed=''
+          for path in $IMAGE_PATHS; do
+            echo "::group::$path"
+            docker build --file "$path/Dockerfile" --tag "$(basename "$path")" . || failed="$failed $path"
+            echo '::endgroup::'
+          done
+          test -z "$failed" || { echo "::error::Not built:$failed"; exit 1; }
+      - name: Check that the auth-service image holds no signing key
+        run: |
+          docker cp "$(docker create auth-service):/app/app.jar" "$RUNNER_TEMP/auth-service.jar"
+          unzip -l "$RUNNER_TEMP/auth-service.jar" > "$RUNNER_TEMP/auth-service.txt"
+          ! grep -E '\.(pem|key)$' "$RUNNER_TEMP/auth-service.txt"
+      # A service is up when its health answers, on the port that its image exposes, as a user that is not root.
+      - name: Start every image
+        run: |
+          failed=''
+          for path in $IMAGE_PATHS; do
+            name="$(basename "$path")"
+            port="$(docker inspect --format '{{range $port, $_ := .Config.ExposedPorts}}{{$port}}{{end}}' "$name")"
+            docker run --detach --name "$name" --network host --memory 512m \
+              --volume "$RUNNER_TEMP/secrets:/etc/secrets:ro" \
+              --env SPRING_PROFILES_ACTIVE=local \
+              --env OAUTH_JWK_SET_URI=http://localhost:8082/oauth2/jwks \
+              --env APP_SECURITY_JWT_PRIVATE_KEY=file:/etc/secrets/private.pem \
+              --env APP_SECURITY_JWT_PUBLIC_KEY=file:/etc/secrets/public.pem \
+              "$name"
+            if curl --silent --fail --retry 45 --retry-delay 2 --retry-all-errors \
+                "http://localhost:${port%/tcp}/actuator/health" && test "$(docker exec "$name" id -u)" != 0; then
+              echo " $name is up on ${port%/tcp}"
+              docker stats --no-stream --format '{{.Name}} uses {{.MemUsage}}' "$name"
+            else
+              docker logs --tail 50 "$name"
+              failed="$failed $name"
+            fi
+            docker rm --force "$name" > /dev/null
+          done
+          test -z "$failed" || { echo "::error::Not started:$failed"; exit 1; }
