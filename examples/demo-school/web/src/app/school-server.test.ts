@@ -57,6 +57,24 @@ describe('createSchoolServer', () => {
     ]);
   });
 
+  it('posts the token of the captcha with them when there is one', async () => {
+    const { schoolServer, received } = await schoolServerAnswering(204);
+
+    await schoolServer.signIn('sv01', 'demo-sv01', 'token-1');
+
+    expect(received.map(({ body }) => JSON.parse(body))).toEqual([
+      { username: 'sv01', password: 'demo-sv01', captchaToken: 'token-1' },
+    ]);
+  });
+
+  it('rejects a sign-in that the captcha stops with the code of the server', async () => {
+    const { schoolServer } = await schoolServerAnswering(403, { code: 'CAPTCHA_FAILED', message: 'Missing' });
+
+    const signingIn = schoolServer.signIn('sv01', 'demo-sv01');
+
+    await expect(signingIn).rejects.toThrow(new SchoolServerError(403, 'CAPTCHA_FAILED'));
+  });
+
   it('reports a refused sign-in as not signed in', async () => {
     const { schoolServer } = await schoolServerAnswering(401, { code: 'SIGN_IN_FAILED', message: 'Wrong' });
 

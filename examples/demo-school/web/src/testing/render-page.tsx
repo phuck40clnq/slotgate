@@ -4,6 +4,7 @@ import { render } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { createMemoryRouter, type InitialEntry } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
+import { type Captcha, CaptchaProvider } from '../app/captcha.tsx';
 import { routes } from '../app/routes.tsx';
 import type { SchoolServer } from '../app/school-server.ts';
 import { SchoolServerProvider } from '../app/sign-in.tsx';
@@ -14,6 +15,8 @@ interface PageDependencies {
   readonly client: SlotGateClient;
   /** A server with a signed-in student unless a test passes its own. */
   readonly schoolServer?: SchoolServer;
+  /** Off unless a test passes one. */
+  readonly captcha?: Captcha;
 }
 
 /** Renders one page alone, with the providers it needs, a fresh query cache, and retries only where a call asks. */
@@ -35,7 +38,9 @@ function renderRouter(router: ReturnType<typeof createMemoryRouter>, dependencie
     <QueryClientProvider client={queryClient}>
       <SlotGateProvider client={dependencies.client}>
         <SchoolServerProvider server={dependencies.schoolServer ?? new FakeSchoolServer()}>
-          <RouterProvider router={router} />
+          <CaptchaProvider captcha={dependencies.captcha}>
+            <RouterProvider router={router} />
+          </CaptchaProvider>
         </SchoolServerProvider>
       </SlotGateProvider>
     </QueryClientProvider>,

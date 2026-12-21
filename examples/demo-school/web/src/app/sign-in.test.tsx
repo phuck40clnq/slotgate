@@ -1,17 +1,19 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { FakeCaptcha } from '../testing/fake-captcha.ts';
 import { FakeSchoolServer } from '../testing/fake-school-server.ts';
 import { FakeSlotGateClient } from '../testing/fake-slot-gate-client.ts';
 import { renderPage } from '../testing/render-page.tsx';
+import type { Captcha } from './captcha.tsx';
 import type { SchoolServer } from './school-server.ts';
 import { RequireSignIn } from './sign-in.tsx';
 
-function renderBehindSignIn(schoolServer: SchoolServer) {
+function renderBehindSignIn(schoolServer: SchoolServer, captcha?: Captcha) {
   renderPage(
     <RequireSignIn>
       <p>Trang của sinh viên</p>
     </RequireSignIn>,
-    { client: new FakeSlotGateClient(), schoolServer },
+    { client: new FakeSlotGateClient(), schoolServer, captcha },
   );
 }
 
@@ -72,5 +74,59 @@ describe('RequireSignIn', () => {
     renderBehindSignIn(schoolServer);
 
     expect((await screen.findByRole('alert')).textContent).toContain('Không liên lạc được máy chủ của Trường Demo.');
+  });
+});
+
+describe('the captcha of the sign-in form', () => {
+  /** A server that accepts this one token only, as Cloudflare accepts each token once. */
+  function schoolServerAccepting(captchaToken: string) {
+    const schoolServer = new FakeSchoolServer(false);
+    schoolServer.acceptedCaptchaToken = captchaToken;
+    return schoolServer;
+  }
+
+  it('sends the token of the captcha with the sign-in', async () => {
+    renderBehindSignIn(schoolServerAccepting('token-1'), new FakeCaptcha());
+    await screen.findByText('Ô xác minh 1');
+
+    signInAs('sv01', 'demo-sv01');
+
+    expect(await screen.findByText('Trang của sinh viên')).toBeDefined();
+  });
+
+  it('shows a fresh captcha after a wrong password, whose token the next sign-in sends', async () => {
+    const schoolServer = schoolServerAccepting('token-1');
+    renderBehindSignIn(schoolServer, new FakeCaptcha());
+    await screen.findByText('Ô xác minh 1');
+    signInAs('sv01', 'wrong');
+    await screen.findByText('Ô xác minh 2');
+
+    schoolServer.acceptedCaptchaToken = 'token-2';
+    signInAs('sv01', 'demo-sv01');
+
+    expect(await screen.findByText('Trang của sinh viên')).toBeDefined();
+  });
+
+  it('asks to wait for the captcha when the server refuses its token', async () => {
+    renderBehindSignIn(schoolServerAccepting('another-token'), new FakeCaptcha());
+    await screen.findByText('Ô xác minh 1');
+
+    signInAs('sv01', 'demo-sv01');
+
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Chưa xác minh được bạn là người thật. Đợi ô xác minh báo thành công rồi bấm Đăng nhập lại.',
+    );
+  });
+
+  it('says so when the captcha cannot load, and still lets the server decide', async () => {
+    const captcha = new FakeCaptcha();
+    captcha.isUnavailable = true;
+    renderBehindSignIn(new FakeSchoolServer(false), captcha);
+    const notice = await screen.findByRole('alert');
+
+    signInAs('sv01', 'demo-sv01');
+
+    expect(notice.textContent).toContain('Không tải được ô xác minh của Cloudflare.');
+    expect(await screen.findByText('Trang của sinh viên')).toBeDefined();
   });
 });

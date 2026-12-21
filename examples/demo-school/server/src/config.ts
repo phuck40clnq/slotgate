@@ -8,10 +8,12 @@ export interface ServerConfig {
   readonly slotGateUrl: string;
   /** The API key of the school at Slot Gate, a secret. */
   readonly slotGateApiKey: string;
+  /** The secret key of the Turnstile widget on the sign-in page; without one the captcha is off. */
+  readonly turnstileSecretKey: string | undefined;
 }
 
 /**
- * Reads the configuration, with the defaults of `.env.example` for a local run. Only the API key has no default.
+ * Reads the configuration, with the defaults of `.env.example` for a local run. Only the API key must be set.
  *
  * @throws {Error} Listing every variable that is missing or invalid, so that the server does not start.
  */
@@ -37,7 +39,14 @@ export function readConfig(env: Readonly<Record<string, string | undefined>>): S
   if (problems.length > 0) {
     throw new Error(`The demo school server cannot start: ${problems.join('; ')}`);
   }
-  return { host: env.HOST ?? '127.0.0.1', port, secureCookie: secure === 'true', slotGateUrl, slotGateApiKey };
+  return {
+    host: env.HOST ?? '127.0.0.1',
+    port,
+    secureCookie: secure === 'true',
+    slotGateUrl,
+    slotGateApiKey,
+    turnstileSecretKey: env.TURNSTILE_SECRET_KEY || undefined,
+  };
 }
 
 /** Every request for a ticket carries the API key, so only one that stays on this machine may go unencrypted. */

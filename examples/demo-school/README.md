@@ -1,6 +1,6 @@
 # Trường Demo
 
-A fictional school that plays a customer of Slot Gate: its server signs its students in, and its pages call Slot Gate through the SDK, as a real school's would. For anyone who demonstrates Slot Gate or checks the SDK.
+A fictional school that plays a customer of Slot Gate: its server signs its students in, and its pages call Slot Gate through the SDK, as a real school's would. For anyone who demonstrates Slot Gate.
 
 ## Why it exists
 
@@ -14,7 +14,7 @@ The server answers the pages of the school only, never Slot Gate. Every error bo
 
 | Route | Purpose |
 |---|---|
-| `POST /api/session` | Signs a seeded student in with a username and a password, and sets the session cookie |
+| `POST /api/session` | Signs a seeded student in with a username, a password and a captcha token, and sets the session cookie |
 | `GET /api/session` | Names the signed-in student, or answers `401` |
 | `DELETE /api/session` | Signs the student out |
 | `POST /api/tickets` | Hands the SDK a student ticket for the signed-in student, with the time it expires |
@@ -25,14 +25,18 @@ The server answers the pages of the school only, never Slot Gate. Every error bo
 | Variable | Default | Meaning |
 |---|---|---|
 | `VITE_SLOTGATE_URL` | `http://localhost:8080` | The gateway that the pages call directly, across origins |
-| `SCHOOL_SERVER_URL` | None | The server that the pages reach through `/api` on Cloudflare Pages; a local run uses the Vite proxy |
+| `SCHOOL_SERVER_URL` | None | The server that the pages reach through `/api` on Cloudflare Pages |
 | `HOST` | `127.0.0.1` | Where the server listens |
 | `PORT` | `3001` | The port of the server |
 | `COOKIE_SECURE` | `false` | `true` marks the session cookie `Secure` |
 | `SLOTGATE_URL` | `http://localhost:8080` | The gateway that the server asks for student tickets |
 | `SLOTGATE_API_KEY` | None | The API key of the school at Slot Gate, a secret that only the server holds |
+| `VITE_TURNSTILE_SITE_KEY` | None | The site key of the captcha, which is public |
+| `TURNSTILE_SECRET_KEY` | None | The secret key of the captcha; once set, every sign-in needs a good token |
 
-The variables are listed in `web/.env.example` and `server/.env.example`. The server stops at start-up when one is missing or invalid.
+The variables are listed in `web/.env.example` and `server/.env.example`. The server stops at start-up when one is invalid or the API key is missing.
+
+Cloudflare Turnstile is the captcha. To turn it on, build the pages with the site key before the server gets the secret key; to turn it off, remove the secret key. When Cloudflare cannot judge a token, the sign-in goes on and the log has a warning.
 
 ## Run
 
@@ -59,7 +63,7 @@ Requirements: Node 24.15 or later and pnpm 11, with the gateway, `auth-service` 
    pnpm --filter demo-school-web run dev
    ```
 
-5. Sign in on the page with a seeded account. The Vite proxy forwards `/api` to the server, and the pages get each student ticket from it.
+5. Sign in on the page with a seeded account.
 
 ## Test
 
@@ -68,32 +72,23 @@ pnpm --filter demo-school-web run test
 pnpm --filter demo-school-server run test
 ```
 
-Server tests call the routes with `inject`.
-
 ## Details
 
 | Path | Holds |
 |---|---|
-| `web/src/pages/sections/` | The list of sections at `/` with the school's data, where a student holds seats; only the pages check the school's rules |
-| `web/src/pages/sections/selected-holds.tsx` | The chosen sections below the list, with their credits: held seats count down, soonest first, and one button confirms them all |
-| `web/src/pages/registrations/` | The registration result at `/registrations`, with totals |
-| `web/src/pages/profile/` | The student's profile at `/profile` |
-| `web/src/app/seat-counts.ts` | The seats left that Slot Gate streams while the tab is shown |
+| `web/src/pages/sections/` | The list of sections at `/`, where a student holds seats; only the pages check the school's rules |
+| `web/src/pages/sections/selected-holds.tsx` | The chosen sections below the list, and the button that confirms them |
+| `web/src/pages/registrations/`, `web/src/pages/profile/` | The registration result and the student's profile |
+| `web/src/app/seat-counts.ts` | The seats left, as Slot Gate streams them |
 | `web/src/app/sign-in.tsx` | The sign-in page, which shows the seeded accounts, and the session |
 | `web/functions/` | The function of Cloudflare Pages that forwards `/api` to the server, so the cookie stays `SameSite=Strict` ([ADR-0020](../../docs/adr/0020-host-the-demo-school-publicly-with-seeded-accounts.md)) |
 | `web/src/app/ticket.ts` | The `getTicket` of the SDK, which keeps a ticket until 30 seconds before it expires |
-| `web/src/app/credit.ts` | The source credit that the footer of every page shows in Vietnamese |
 | `server/src/app.ts` | The routes, the session cookie and the error bodies |
 | `server/src/tickets.ts` | `issueTicket`, which asks Slot Gate for a student ticket with the API key of the school |
-| `server/src/accounts.ts` | The seeded accounts, with scrypt hashes of their passwords only |
+| `server/src/captcha.ts` | The check of a captcha token, which `web/src/app/turnstile.ts` gets |
+| `server/src/accounts.ts` | The seeded accounts, with scrypt hashes of the passwords |
 
-The seeded accounts are fictional students, whose passwords are in `web/src/app/demo-accounts.ts`:
-
-| Username | Student ID |
-|---|---|
-| `sv01` | `dea3699b-4059-47fd-90f9-b43d18cdb65f` |
-| `sv02` | `08583d6b-695c-40b9-b9e9-8280a79ac1e7` |
-| `sv03` | `88291a34-0bb1-480d-9642-c5de8c671e86` |
+The seeded accounts, `sv01` to `sv03`, are fictional students. Their passwords are in `web/src/app/demo-accounts.ts`.
 
 The session cookie is `HttpOnly` and `SameSite=Strict`, and holds a random ID only; sessions live in memory for 30 minutes. A new account needs the hash of its password:
 

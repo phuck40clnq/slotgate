@@ -198,6 +198,11 @@ input:focus-visible {
   font-weight: 600;
 }
 
+/* The height of the widget of Turnstile, so that the button does not move when it shows. */
+.captcha {
+  min-height: 65px;
+}
+
 .registration-round {
   padding: 1.1rem 1.25rem;
   background: #e8f0f9;
