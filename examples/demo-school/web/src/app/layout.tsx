@@ -36,6 +36,7 @@ function SignedInStudent() {
   }
   return (
     <AccountMenu name={session.data.student.displayName}>
+      <NavLink to="/profile">Hồ sơ</NavLink>
       <button type="button" onClick={signOut}>
         Đăng xuất
       </button>

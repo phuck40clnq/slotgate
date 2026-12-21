@@ -47,6 +47,18 @@ describe('App', () => {
     ]);
   });
 
+  it('opens the profile from the menu under the name of the student, which then closes', async () => {
+    renderApp();
+    const account = await screen.findByRole('button', { name: 'Sinh viên Demo 01' });
+    fireEvent.click(account);
+
+    fireEvent.click(screen.getByRole('link', { name: 'Hồ sơ' }));
+
+    expect(await screen.findByRole('heading', { name: 'Hồ sơ' })).toBeDefined();
+    expect(account.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('link', { name: 'Hồ sơ' })).toBeNull();
+  });
+
   it('signs the student out from the menu under their name, back to the sign-in form', async () => {
     renderApp();
     fireEvent.click(await screen.findByRole('button', { name: 'Sinh viên Demo 01' }));

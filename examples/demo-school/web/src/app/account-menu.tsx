@@ -8,6 +8,7 @@ export function AccountMenu({ name, children }: { readonly name: string; readonl
   const [open, setOpen] = useState(false);
   const account = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
+  const items = useRef<HTMLDivElement>(null);
   const itemsId = useId();
 
   useEffect(() => {
@@ -19,21 +20,32 @@ export function AccountMenu({ name, children }: { readonly name: string; readonl
         setOpen(false);
       }
     };
+    const closeFromInside = () => {
+      setOpen(false);
+      // The item that had the focus is hidden now, and the focus would start again at the top of the page.
+      toggle.current?.focus();
+    };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setOpen(false);
-        // The item that had the focus is hidden now, and the focus would start again at the top of the page.
-        toggle.current?.focus();
+        closeFromInside();
+      }
+    };
+    // An item may open another page, which keeps the header and this menu in place.
+    const closeOnChoice = (event: MouseEvent) => {
+      if (event.target instanceof Node && items.current?.contains(event.target)) {
+        closeFromInside();
       }
     };
     document.addEventListener('pointerdown', closeOutside);
     // Tab past the last item moves the focus on to the page.
     document.addEventListener('focusin', closeOutside);
     document.addEventListener('keydown', closeOnEscape);
+    document.addEventListener('click', closeOnChoice);
     return () => {
       document.removeEventListener('pointerdown', closeOutside);
       document.removeEventListener('focusin', closeOutside);
       document.removeEventListener('keydown', closeOnEscape);
+      document.removeEventListener('click', closeOnChoice);
     };
   }, [open]);
 
@@ -49,7 +61,7 @@ export function AccountMenu({ name, children }: { readonly name: string; readonl
       >
         {name}
       </button>
-      <div id={itemsId} className="account-items" hidden={!open}>
+      <div ref={items} id={itemsId} className="account-items" hidden={!open}>
         {children}
       </div>
     </div>

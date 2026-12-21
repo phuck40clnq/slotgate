@@ -5,6 +5,7 @@ import {
   formatDong,
   formatSchoolDate,
   type IndexedCatalog,
+  totalsOf,
   useCatalog,
 } from '../../app/catalog.ts';
 import { describeFailure, FailureNotice } from '../../app/failure-notice.tsx';
@@ -75,9 +76,7 @@ function ResultTable({
     hold,
     entry: catalog?.byCode.get(hold.sectionCode),
   }));
-  // A section that the catalog does not hold adds nothing to the totals of the school's data.
-  const credits = rows.reduce((sum, { entry }) => sum + (entry?.credits ?? 0), 0);
-  const tuition = rows.reduce((sum, { entry }) => sum + (entry?.tuition ?? 0), 0);
+  const totals = catalog && totalsOf(registered, catalog);
   return (
     <CardTable
       caption="Các lớp đã đăng ký, xếp theo mã lớp"
@@ -88,11 +87,11 @@ function ResultTable({
         label: 'Tổng cộng',
         span: 3,
         cells: [
-          { heading: 'Tín chỉ', className: 'number', content: catalog === undefined ? '—' : credits },
+          { heading: 'Tín chỉ', className: 'number', content: totals?.credits ?? '—' },
           {
             heading: 'Học phí (đồng)',
             className: 'number',
-            content: catalog === undefined ? '—' : formatDong(tuition),
+            content: totals ? formatDong(totals.tuition) : '—',
           },
           { span: 4, content: `${registered.length} lớp` },
         ],

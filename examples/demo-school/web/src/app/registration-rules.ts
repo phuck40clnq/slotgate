@@ -1,5 +1,5 @@
 import type { Section, StudentHold } from '@slotgate/sdk';
-import type { IndexedCatalog } from './catalog.ts';
+import { type IndexedCatalog, totalsOf } from './catalog.ts';
 import type { CatalogSection, Meeting } from './school-server.ts';
 
 /**
@@ -31,7 +31,7 @@ export function holdBlocks(
   const others = chosen.flatMap((hold) => catalog.byCode.get(hold.sectionCode) ?? []);
   const sameCourse = others.find((other) => other.courseCode === entry.courseCode);
   const clash = others.find((other) => meetAtOnce(entry, other));
-  const credits = chosenCredits(chosen, catalog) + entry.credits;
+  const credits = totalsOf(chosen, catalog).credits + entry.credits;
   const blocks: HoldBlock[] = [];
   if (sameCourse !== undefined) {
     blocks.push({ kind: 'same-course', sectionCode: sameCourse.code });
@@ -43,11 +43,6 @@ export function holdBlocks(
     blocks.push({ kind: 'over-credits', max: catalog.credits.max });
   }
   return blocks;
-}
-
-/** The credits of the sections the student has held or registered for, of those that the catalog holds. */
-export function chosenCredits(chosen: readonly StudentHold[], catalog: IndexedCatalog): number {
-  return chosen.reduce((sum, hold) => sum + (catalog.byCode.get(hold.sectionCode)?.credits ?? 0), 0);
 }
 
 /** A broken rule in the words of the page. */
