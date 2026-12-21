@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.util.DisconnectedClientHelper;
 
 import com.example.seatinventory.common.exception.BusinessException;
@@ -50,6 +51,12 @@ public class GlobalExceptionHandler {
     ResponseEntity<ErrorResponse> handleInvalidRequest(Exception exception) {
         log.warn("Invalid request: {}", exception.getMessage());
         return answer(HttpStatus.BAD_REQUEST, ErrorResponse.invalidRequest());
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    ResponseEntity<ErrorResponse> handleUnknownPath(NoResourceFoundException exception) {
+        log.warn("No operation serves the path: {}", exception.getResourcePath());
+        return answer(HttpStatus.NOT_FOUND, ErrorResponse.resourceNotFound());
     }
 
     @ExceptionHandler({
