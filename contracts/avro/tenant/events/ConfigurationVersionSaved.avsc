@@ -40,12 +40,12 @@
     {
       "name": "dropsAllowed",
       "type": "boolean",
-      "doc": "Whether students may drop registered sections while the round is open"
+      "doc": "Whether students may drop registered sections, or change to others, while the round is open"
     },
     {
       "name": "droppedSectionStaysClosed",
       "type": "boolean",
-      "doc": "Whether a dropped section stays closed to that student; without meaning when drops are not allowed"
+      "doc": "Whether a section dropped, or left for another, stays closed to that student; unused without dropsAllowed"
     },
     {
       "name": "creditCap",
@@ -85,6 +85,12 @@
         }
       },
       "doc": "The sets whose kind differs from defaultSetKind, each at most once"
+    },
+    {
+      "name": "drawWindowSeconds",
+      "type": "int",
+      "default": 5,
+      "doc": "The seconds after opening whose joins the waiting room numbers in one draw; 0 means arrival order alone"
     },
     {
       "name": "maxInside",
