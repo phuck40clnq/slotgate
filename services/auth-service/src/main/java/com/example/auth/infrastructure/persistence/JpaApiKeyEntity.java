@@ -12,6 +12,7 @@ import jakarta.persistence.Table;
 
 import com.example.auth.domain.model.ApiKey;
 import com.example.auth.domain.model.ApiKeyEnvironment;
+import com.example.auth.domain.model.ApiKeyGrant;
 import com.example.auth.domain.model.ApiKeyState;
 
 @Entity
@@ -20,6 +21,9 @@ public class JpaApiKeyEntity {
 
     @Id
     private UUID id;
+
+    @Column(nullable = false)
+    private UUID tenantId;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -41,7 +45,8 @@ public class JpaApiKeyEntity {
 
     public JpaApiKeyEntity(ApiKey apiKey) {
         this.id = apiKey.getId();
-        this.environment = apiKey.getEnvironment();
+        this.tenantId = apiKey.getGrant().tenantId();
+        this.environment = apiKey.getGrant().environment();
         this.keyHash = apiKey.getKeyHash();
         this.keyPrefix = apiKey.getKeyPrefix();
         this.createdAt = apiKey.getCreatedAt();
@@ -53,6 +58,7 @@ public class JpaApiKeyEntity {
 
     public ApiKey toDomain() {
         ApiKeyState state = this.revokedAt == null ? new ApiKeyState.Active() : new ApiKeyState.Revoked(this.revokedAt);
-        return new ApiKey(this.id, this.environment, this.keyHash, this.keyPrefix, this.createdAt, state);
+        ApiKeyGrant grant = new ApiKeyGrant(this.tenantId, this.environment);
+        return new ApiKey(this.id, grant, this.keyHash, this.keyPrefix, this.createdAt, state);
     }
 }

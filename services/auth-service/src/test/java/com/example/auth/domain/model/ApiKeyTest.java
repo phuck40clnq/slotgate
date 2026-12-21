@@ -15,6 +15,7 @@ import com.example.auth.support.ApiKeyFixtures;
 class ApiKeyTest {
 
     private static final UUID ID = UUID.fromString("00000000-0000-0000-0000-0000000000c1");
+    private static final ApiKeyGrant SANDBOX = ApiKeyFixtures.grant(ApiKeyEnvironment.SANDBOX);
     private static final ApiKeyState ACTIVE = new ApiKeyState.Active();
 
     @ParameterizedTest
@@ -23,8 +24,8 @@ class ApiKeyTest {
         "LIVE,    sg_live_-_9aZ0"
     })
     void keepsKeyPrefixOfItsEnvironment(ApiKeyEnvironment environment, String keyPrefix) {
-        ApiKey apiKey = new ApiKey(ID, environment, ApiKeyFixtures.hash('a'), keyPrefix, ApiKeyFixtures.CREATED_AT,
-            ACTIVE);
+        ApiKey apiKey = new ApiKey(ID, ApiKeyFixtures.grant(environment), ApiKeyFixtures.hash('a'), keyPrefix,
+            ApiKeyFixtures.CREATED_AT, ACTIVE);
 
         assertThat(apiKey.getKeyPrefix()).isEqualTo(keyPrefix);
     }
@@ -39,8 +40,8 @@ class ApiKeyTest {
         "SANDBOX, sg_"
     })
     void rejectsKeyPrefixThatIsNotTheStartOfAKeyOfItsEnvironment(ApiKeyEnvironment environment, String keyPrefix) {
-        assertThatThrownBy(() -> new ApiKey(ID, environment, ApiKeyFixtures.hash('a'), keyPrefix,
-            ApiKeyFixtures.CREATED_AT, ACTIVE))
+        assertThatThrownBy(() -> new ApiKey(ID, ApiKeyFixtures.grant(environment), ApiKeyFixtures.hash('a'),
+            keyPrefix, ApiKeyFixtures.CREATED_AT, ACTIVE))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("keyPrefix");
     }
@@ -53,7 +54,7 @@ class ApiKeyTest {
         "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg"
     })
     void rejectsKeyHashThatIsNotSha256InLowerCaseHex(String keyHash) {
-        assertThatThrownBy(() -> new ApiKey(ID, ApiKeyEnvironment.SANDBOX, keyHash,
+        assertThatThrownBy(() -> new ApiKey(ID, SANDBOX, keyHash,
             ApiKeyFixtures.SANDBOX_KEY_PREFIX, ApiKeyFixtures.CREATED_AT, ACTIVE))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("keyHash");
@@ -64,7 +65,7 @@ class ApiKeyTest {
     void keepsRevocationAtOrAfterCreation(long secondsAfterCreation) {
         ApiKeyState revoked = new ApiKeyState.Revoked(ApiKeyFixtures.CREATED_AT.plusSeconds(secondsAfterCreation));
 
-        ApiKey apiKey = new ApiKey(ID, ApiKeyEnvironment.SANDBOX, ApiKeyFixtures.hash('a'),
+        ApiKey apiKey = new ApiKey(ID, SANDBOX, ApiKeyFixtures.hash('a'),
             ApiKeyFixtures.SANDBOX_KEY_PREFIX, ApiKeyFixtures.CREATED_AT, revoked);
 
         assertThat(apiKey.getState()).isEqualTo(revoked);
@@ -74,7 +75,7 @@ class ApiKeyTest {
     void rejectsRevocationBeforeCreation() {
         ApiKeyState revoked = new ApiKeyState.Revoked(ApiKeyFixtures.CREATED_AT.minusSeconds(1));
 
-        assertThatThrownBy(() -> new ApiKey(ID, ApiKeyEnvironment.SANDBOX, ApiKeyFixtures.hash('a'),
+        assertThatThrownBy(() -> new ApiKey(ID, SANDBOX, ApiKeyFixtures.hash('a'),
             ApiKeyFixtures.SANDBOX_KEY_PREFIX, ApiKeyFixtures.CREATED_AT, revoked))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("revokedAt");
@@ -82,7 +83,7 @@ class ApiKeyTest {
 
     @Test
     void issuesAnActiveKeyThatKeepsOnlyTheHashAndTheFirstCharactersOfTheKey() {
-        ApiKey apiKey = ApiKey.issue(ID, ApiKeyEnvironment.SANDBOX, ApiKeyFixtures.SANDBOX_KEY,
+        ApiKey apiKey = ApiKey.issue(ID, SANDBOX, ApiKeyFixtures.SANDBOX_KEY,
             ApiKeyFixtures.CREATED_AT);
 
         assertThat(apiKey)
@@ -94,7 +95,7 @@ class ApiKeyTest {
 
     @Test
     void issuesALiveKeyUnderTheStartOfLiveKeys() {
-        ApiKey apiKey = ApiKey.issue(ID, ApiKeyEnvironment.LIVE,
+        ApiKey apiKey = ApiKey.issue(ID, ApiKeyFixtures.grant(ApiKeyEnvironment.LIVE),
             "sg_live_Ab3xYz0123456789abcdefghijklmnopqrstuvwxyz_", ApiKeyFixtures.CREATED_AT);
 
         assertThat(apiKey.getKeyPrefix()).isEqualTo("sg_live_Ab3xYz");
@@ -109,7 +110,8 @@ class ApiKeyTest {
         "SANDBOX, sg_sandbox_Ab3xYz0123456789abcdefghijklmnopqrstuvwxy=="
     })
     void rejectsAKeyThatIsNotAWholeKeyOfItsEnvironment(ApiKeyEnvironment environment, String key) {
-        assertThatThrownBy(() -> ApiKey.issue(ID, environment, key, ApiKeyFixtures.CREATED_AT))
+        assertThatThrownBy(() -> ApiKey.issue(ID, ApiKeyFixtures.grant(environment), key,
+            ApiKeyFixtures.CREATED_AT))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("whole");
     }

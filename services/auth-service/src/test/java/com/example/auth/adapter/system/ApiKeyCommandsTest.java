@@ -9,9 +9,9 @@ class ApiKeyCommandsTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-        "create-api-key --environment sandbox",
+        "create-api-key --tenant 00000000-0000-0000-0000-0000000000aa --environment sandbox",
         "revoke-api-key 00000000-0000-0000-0000-0000000000cf",
-        "--spring.profiles.active=local create-api-key --environment live"
+        "--spring.profiles.active=local create-api-key --tenant 00000000-0000-0000-0000-0000000000aa --environment live"
     })
     void findsACommandAfterAnySpringOptions(String commandLine) {
         boolean command = ApiKeyCommands.isCommand(commandLine.split(" "));

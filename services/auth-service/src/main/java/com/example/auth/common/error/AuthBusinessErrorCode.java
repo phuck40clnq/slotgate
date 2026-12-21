@@ -117,6 +117,22 @@ public enum AuthBusinessErrorCode implements ErrorCode {
     API_KEY_NOT_FOUND(
         "API_KEY_NOT_FOUND",
         "No API key has this ID"
+    ),
+
+    /**
+     * Indicates that a school's server presented no API key, or one that Slot Gate never created.
+     */
+    API_KEY_INVALID(
+        "API_KEY_INVALID",
+        "The API key is missing or wrong"
+    ),
+
+    /**
+     * Indicates that a school's server presented an API key that was revoked.
+     */
+    API_KEY_REVOKED(
+        "API_KEY_REVOKED",
+        "The API key was revoked"
     );
     // ----- -----
 

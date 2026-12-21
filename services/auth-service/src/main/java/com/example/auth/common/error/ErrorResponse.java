@@ -34,6 +34,14 @@ public record ErrorResponse(
         );
     }
 
+    public static ErrorResponse serviceUnavailable() {
+        return new ErrorResponse(
+            "SERVICE_UNAVAILABLE",
+            "Service temporarily unavailable",
+            MDC.get("traceId")
+        );
+    }
+
     public static ErrorResponse internal() {
         return new ErrorResponse(
             "INTERNAL_ERROR",

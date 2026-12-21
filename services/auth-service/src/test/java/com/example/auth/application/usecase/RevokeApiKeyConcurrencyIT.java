@@ -19,6 +19,7 @@ import com.example.auth.application.dto.command.CreateApiKeyCommand;
 import com.example.auth.application.dto.command.RevokeApiKeyCommand;
 import com.example.auth.application.port.in.CreateApiKeyUseCase;
 import com.example.auth.application.port.in.RevokeApiKeyUseCase;
+import com.example.auth.domain.model.ApiKeyEnvironment;
 import com.example.auth.support.ApiKeyFixtures;
 import com.example.auth.support.ParallelCallers;
 import com.example.auth.support.PostgresIntegrationTest;
@@ -34,7 +35,7 @@ class RevokeApiKeyConcurrencyIT extends PostgresIntegrationTest {
     @ParameterizedTest(name = "{0} parallel revocations of one key")
     @ValueSource(ints = {2, 50})
     void givesEveryParallelRevocationTheOneStoredTime(int callers) {
-        UUID id = createApiKey.create(CreateApiKeyCommand.forEnvironment("sandbox").orElseThrow()).id();
+        UUID id = createApiKey.create(new CreateApiKeyCommand(ApiKeyFixtures.grant(ApiKeyEnvironment.SANDBOX))).id();
         RevokeApiKeyCommand command = new RevokeApiKeyCommand(id);
 
         List<Instant> times = ParallelCallers.run(callers, () -> revokeApiKey.revoke(command).revokedAt());

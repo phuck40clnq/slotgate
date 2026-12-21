@@ -11,6 +11,12 @@ public final class JwtClaimNames {
     public static final String EXPIRES_AT = "exp";
     public static final String AUDIENCE = "aud";
 
-    // Platform claims (Optional)
+    public static final String ID = "jti";
+
+    // Claims of a student ticket (ADR-0012, ADR-0015)
+    public static final String SCOPE = "scope";
+    public static final String AUTHORIZED_PARTY = "azp";
+    public static final String AUTHENTICATED_AT = "auth_time";
+    public static final String TENANT = "tenant";
 
 }
