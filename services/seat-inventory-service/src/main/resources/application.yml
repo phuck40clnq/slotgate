@@ -4,6 +4,13 @@ spring:
   # One thread for the hold sweep and one for the seat count reads, so a long sweep never delays the numbers on a page
   task.scheduling.pool.size: 2
 
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASS}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+
 server:
   port: ${PORT:8084}
 

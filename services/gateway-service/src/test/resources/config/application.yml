@@ -1,3 +1,6 @@
-# Read on top of the main application.yml in every test.
+# Read on top of the main application.yml in every test, which replaces the address of a service it calls.
 gateway-secret:
   value: test-gateway-secret-of-32-characters
+
+AUTH_SERVICE_URL: http://localhost/unused-auth-service
+SEAT_INVENTORY_SERVICE_URL: http://localhost/unused-seat-inventory-service

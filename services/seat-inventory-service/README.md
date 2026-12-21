@@ -8,7 +8,7 @@ Holding and confirming seats is the strongly consistent core of the hot path in 
 
 ## API and events
 
-The contract is [seat-inventory.openapi.yaml](../../contracts/openapi/seat-inventory/seat-inventory.openapi.yaml), with the statuses and error codes of every operation. Through the gateway, the prefix is `/api/seat-inventory` instead of `/api/v1/seat-inventory`.
+The contract is [seat-inventory.openapi.yaml](../../contracts/openapi/seat-inventory/seat-inventory.openapi.yaml), with every status and error code. Through the gateway, the prefix is `/api/seat-inventory` instead of `/api/v1/seat-inventory`.
 
 | Method and path | Purpose |
 |---|---|
@@ -29,8 +29,11 @@ Every request except `GET /actuator/health` needs the `X-Internal-Gateway-Secret
 | `PORT` | `8084` | The HTTP port |
 | `SERVICE_NAME` | `seat-inventory-service` | The application name |
 | `SPRING_PROFILES_ACTIVE` | None | `local` connects to the PostgreSQL server on the host |
-| `DB_NAME`, `DB_USER`, `DB_PASS` | `slotgate_seat_inventory` | The database, role and password of the `local` profile, on `localhost:5432` |
-| `GATEWAY_SECRET` | Only in `local`, and public | The secret that proves a request came through the gateway, at least 32 characters |
+| `GATEWAY_SECRET` | Only in `local`, and public | Proves that a request came through the gateway; at least 32 characters |
+| `DB_URL` | None | The JDBC URL of the database outside `local` |
+| `DB_NAME` | `slotgate_seat_inventory` | The database of the `local` profile, on `localhost:5432` |
+| `DB_USER`, `DB_PASS` | `slotgate_seat_inventory` in `local` | The role and password of the database |
+| `DB_POOL_SIZE` | `10` | Connection pool size |
 | `SEAT_HOLD_TTL` | `PT5M` | How long a student has to confirm a hold |
 | `SEAT_HOLD_SWEEP_INTERVAL` | `PT5S` | The pause between two sweeps that give the seats of expired holds back |
 | `SEAT_HOLD_SWEEP_ENABLED` | `true` | `false` stops this instance from sweeping |
@@ -80,7 +83,7 @@ cd services/seat-inventory-service
 | `ConfirmExpiryRaceScenario` | A confirmation racing the expiry of the same hold | About 35 s |
 | `SweepLoadScenario` | The sweep under load, without and with the index on expiry | About 2 min |
 
-Each duration is one run, build included, on the development laptop on 2026-11-27.
+One run each, build included, on the development laptop on 2026-11-27.
 
 ## Details
 
@@ -96,8 +99,8 @@ The hold is saved before the seat is claimed. In `SeatHoldPersistenceAdapter`, a
 
 A hold lasts `SEAT_HOLD_TTL`. The student confirms it before then, or a sweep every `SEAT_HOLD_SWEEP_INTERVAL` expires it and gives the seat back, one section per transaction. See [ADR-0007](../../docs/adr/0007-expire-unconfirmed-seat-holds-with-a-periodic-sweep.md).
 
-Under load a sweep shares the connection pool with requests and takes seconds, so a seat comes back several intervals after its hold expired. See [ADR-0008](../../docs/adr/0008-index-held-holds-by-expiry-for-the-sweep.md).
+Under load a sweep takes seconds, so a seat comes back several intervals after its hold expired. See [ADR-0008](../../docs/adr/0008-index-held-holds-by-expiry-for-the-sweep.md).
 
 ### How pages see seats fill up
 
-While a stream is open, one query per `SEAT_STREAM_READ_INTERVAL` reads the seats left for all streams. Each stream then sends what changed since its last event, on a thread of its own and without a database connection, so a slow page delays nobody. A stream keeps its place under `SEAT_STREAM_LIMIT` until a write to a page that left fails. See [ADR-0019](../../docs/adr/0019-push-seats-left-to-pages-with-server-sent-events.md).
+While a stream is open, one query per `SEAT_STREAM_READ_INTERVAL` reads the seats left for all streams. Each stream then sends what changed, on a thread of its own, so a slow page delays nobody. A stream keeps its place under `SEAT_STREAM_LIMIT` until a write to a page that left fails. See [ADR-0019](../../docs/adr/0019-push-seats-left-to-pages-with-server-sent-events.md).

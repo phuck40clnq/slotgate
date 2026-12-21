@@ -28,8 +28,11 @@ The service consumes no event.
 | `PORT` | HTTP port; defaults to `8082` |
 | `SPRING_PROFILES_ACTIVE` | `local` for the local database, Kafka at `localhost:9092`, and registration and sign-in by password, which every other profile answers with `404` |
 | `GATEWAY_SECRET` | Proves that a request came through the gateway; at least 32 characters, required outside `local`, whose default is public |
+| `DB_URL` | JDBC URL of the database; `local` builds it from `DB_NAME` instead |
 | `DB_NAME`, `DB_USER`, `DB_PASS` | Database `slotgate_auth`; only `local` has defaults, which match `infrastructure/postgres/` |
+| `DB_POOL_SIZE` | Connection pool size; defaults to `10` |
 | `OAUTH_JWK_SET_URI` | Written into the `iss` claim of every token; required, without default |
+| `JWT_PRIVATE_KEY_LOCATION`, `JWT_PUBLIC_KEY_LOCATION` | Spring resource locations of the signing keys, such as `file:/run/secrets/private.pem`; default to `classpath:keys/` |
 | `SCHEMA_REGISTRY_URL` | Schema Registry; defaults to `http://localhost:8081` |
 
 ## Run
