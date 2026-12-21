@@ -125,6 +125,76 @@ paths:
         "504":
           $ref: "#/components/responses/GatewayTimeout"
 
+  /api/v1/seat-inventory/sections/{sectionId}/cancellation:
+    post:
+      operationId: cancelSection
+      summary: Cancel a section of a term and remove its registrations
+      description: >
+        Marks the section cancelled for good, removes every registration in it, whether a student or the school made it,
+        and gives the seats back. The section stays in the lists, with `cancelledAt`, and leaves its sets; a set left
+        with one section has no effect any more, and only the other sets of that section, if any, still bind it. The
+        administrator names in `setCodes` the sets to remove with it: a student registered in the cancelled section then
+        also loses their registrations in the other sections of those sets, and no other student loses any. This service
+        does not look up whether the sections of a set go together, because a round's configuration says so (ADR-0015).
+        A student registered in two sections of a set that nobody names keeps the other one. It works before the first
+        round of the term and between two rounds, never while one is open, and applies in one transaction. A removal is
+        not a drop of the student, who may register in a section removed with a set in a later round, also when that
+        round keeps dropped sections closed. Repeating the request, also concurrently or as a retry after a lost
+        response, changes nothing more: for a section already cancelled, the answer is the first cancellation, before
+        `setCodes` is compared with any set and before an open round is looked for.
+      security:
+        - schoolAdministrator: []
+      parameters:
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+        - $ref: "#/components/parameters/SectionId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SectionCancellationRequest"
+      responses:
+        "200":
+          description: Section cancelled, by this request or an earlier one
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SectionCancellationResponse"
+        "400":
+          description: >
+            The request breaks this contract, such as a missing `setCodes`, or names a set that the section is not in
+            (`INVALID_REQUEST`)
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "401":
+          $ref: "#/components/responses/AdministratorUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdministratorForbidden"
+        "404":
+          description: >
+            No term of the school has a section with this ID (`SECTION_NOT_FOUND`); a section opened without a term gets
+            the same answer
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "409":
+          description: A round of the term is open (`TERM_HAS_OPEN_ROUND`)
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
   /api/v1/seat-inventory/sections/{sectionId}/holds:
     post:
       operationId: reserveSeat
@@ -407,9 +477,9 @@ paths:
         "409":
           description: >
             The round is not open, before its opening time or after its closing time (`ROUND_NOT_OPEN`), or the request
-            drops registrations and would leave the student in a section that belongs to `ALL_TOGETHER` sets, none of
-            them complete (`SET_CHOICE_REQUIRED`), or a registration to drop was dropped before and the request is no
-            retry (`REGISTRATION_ALREADY_DROPPED`)
+            drops registrations and would take the last complete `ALL_TOGETHER` set of a section the student keeps
+            (`SET_CHOICE_REQUIRED`), or a registration to drop was dropped before and the request is no retry
+            (`REGISTRATION_ALREADY_DROPPED`)
           content:
             application/json:
               schema:
@@ -428,8 +498,9 @@ paths:
       operationId: listStudentRegistrations
       summary: List the registrations of the calling student in a term, ordered by section code
       description: >
-        Lists every registration of the student in the term that is not dropped, made in any of its rounds or by the
-        school before opening. A dropped registration leaves the list.
+        Lists every registration of the student in the term that is neither dropped nor removed, made in any of its
+        rounds or by the school before opening. A registration leaves the list when the student drops it or when the
+        school cancels a section and removes it.
       security:
         - studentToken: []
       parameters:
@@ -509,8 +580,7 @@ paths:
         "409":
           description: >
             The round is not open, before its opening time or after its closing time (`ROUND_NOT_OPEN`), or the request
-            would leave the student in a section that belongs to `ALL_TOGETHER` sets, none of them complete
-            (`SET_CHOICE_REQUIRED`)
+            would take the last complete `ALL_TOGETHER` set of a section the student keeps (`SET_CHOICE_REQUIRED`)
           content:
             application/json:
               schema:
@@ -530,12 +600,13 @@ paths:
       summary: Open or change the sections of a term from a CSV file
       description: >
         A row whose code is new in the term opens a section; a row with a known code changes that section. A section
-        that the file leaves out stays as it is. The file is checked whole and applied in one transaction, or not at
-        all. While a round of the term is open, rows may open sections and change titles and capacities, but not the
-        course code, the credits or the allowed groups of a section: a registered student keeps the course they
-        chose, and every student of a round is decided under the same rules. Seats added go to the next submissions.
-        Repeating the request, also as a retry after a lost response, changes nothing more; concurrent imports into
-        one term are applied one after the other.
+        that the file leaves out stays as it is. A cancelled section keeps its code and is never opened again, so a row
+        with its code is wrong, and the school gives a new section another code. The file is checked whole and applied
+        in one transaction, or not at all. While a round of the term is open, rows may open sections and change titles
+        and capacities, but not the course code, the credits or the allowed groups of a section: a registered student
+        keeps the course they chose, and every student of a round is decided under the same rules. Seats added go to the
+        next submissions. Repeating the request, also as a retry after a lost response, changes nothing more; concurrent
+        imports into one term are applied one after the other.
       security:
         - schoolAdministrator: []
       parameters:
@@ -550,11 +621,12 @@ paths:
               maxLength: 5000000
               description: >
                 UTF-8 rows as in RFC 4180 under the header `code,title,courseCode,credits,capacity,allowedGroups`, at
-                most 10,000 of them. Assumption: no school opens more sections in a term. `code` has 1 to 32
-                characters and is in the file once; `title` has 1 to 200 characters; `courseCode`, the code of the
-                course that the section teaches, has 1 to 32. `credits` is a whole number from 0 to 30. Assumption: no
-                section counts for more. `capacity` is at least 1. `allowedGroups` holds at most 20 group codes of the
-                student lists, separated by `;`; when it is empty, the section is open to every student.
+                most 10,000 of them. Assumption: no school opens more sections in a term. `code` has 1 to 32 characters,
+                is in the file once and is not the code of a cancelled section; `title` has 1 to 200 characters;
+                `courseCode`, the code of the course that the section teaches, has 1 to 32. `credits` is a whole number
+                from 0 to 30. Assumption: no section counts for more. `capacity` is at least 1. `allowedGroups` holds at
+                most 20 group codes of the student lists, separated by `;`; when it is empty, the section is open to
+                every student.
             example: |
               code,title,courseCode,credits,capacity,allowedGroups
               SIM101 1,Introduction to Programming,SIM101,3,60,
@@ -598,11 +670,11 @@ paths:
       summary: Replace the section sets of a term from a CSV file
       description: >
         The file replaces every set of the term, so a set that it leaves out no longer exists; a file with only the
-        header removes them all. Whether the sections of a set go together or exclude each other comes from the
-        round's configuration version, by set code (ADR-0015). The file is checked whole and applied in one
-        transaction, or not at all, and never while a round of the term is open. Repeating the request, also as a
-        retry after a lost response, changes nothing more; of concurrent imports into one term, the last one applied
-        wins.
+        header removes them all. A set of one section has no effect, as if it did not exist. Whether the sections of a
+        set go together or exclude each other comes from the round's configuration version, by set code (ADR-0015). The
+        file is checked whole and applied in one transaction, or not at all, and never while a round of the term is
+        open. Repeating the request, also as a retry after a lost response, changes nothing more; of concurrent imports
+        into one term, the last one applied wins.
       security:
         - schoolAdministrator: []
       parameters:
@@ -617,8 +689,9 @@ paths:
               maxLength: 5000000
               description: >
                 UTF-8 rows as in RFC 4180 under the header `setCode,sectionCode`, at most 50,000 of them, one per
-                section of a set. Assumption: a section is in fewer than five sets. `setCode` has 1 to 32 characters.
-                `sectionCode` names a section of the term, once per set; a section may be in several sets.
+                section of a set. Assumption: a section is in fewer than five sets on average. `setCode` has 1 to 32
+                characters. `sectionCode` names a section of the term that is not cancelled, once per set; a section may
+                be in several sets.
             example: |
               setCode,sectionCode
               SIM101-SECTIONS,SIM101 1
@@ -682,7 +755,8 @@ paths:
               description: >
                 UTF-8 rows as in RFC 4180 under the header `studentId,sectionCode`, at most 50,000 of them, each pair
                 once. Assumption: one request can apply that many. `studentId` is the UUID of the student ticket,
-                never a name or a student code (CORE-07). `sectionCode` names a section of the term.
+                never a name or a student code (CORE-07). `sectionCode` names a section of the term that is not
+                cancelled.
             example: |
               studentId,sectionCode
               7f1c2a4e-3b5d-4e6f-8a9b-0c1d2e3f4a5b,SIM101 1
@@ -875,7 +949,8 @@ components:
     RoundOrRegistrationNotFound:
       description: >
         No round of the tenant has this ID (`ROUND_NOT_FOUND`), or no registration of the calling student in the
-        round's term has an ID that the request drops (`REGISTRATION_NOT_FOUND`)
+        round's term has an ID that the request drops (`REGISTRATION_NOT_FOUND`). A registration that the school
+        removed gets the same answer, and the client reads the registrations again.
       content:
         application/json:
           schema:
@@ -983,8 +1058,8 @@ components:
           format: int32
           minimum: 0
           description: >
-            The capacity minus the seats of held and confirmed holds and of registrations not dropped. A hold that
-            expired keeps its seat until the sweep gives it back.
+            The capacity minus the seats of held and confirmed holds and of registrations neither dropped nor removed,
+            and 0 once the section is cancelled. A hold that expired keeps its seat until the sweep gives it back.
           example: 42
         termId:
           type: string
@@ -1006,6 +1081,11 @@ components:
             The credits that a registration in the section counts towards the credit cap, absent for a section opened
             without a term. Assumption: no section counts for more than 30.
           example: 3
+        cancelledAt:
+          type: string
+          format: date-time
+          description: When the school cancelled the section, in UTC, absent while it is not cancelled
+          example: "2026-12-23T03:00:00Z"
 
     SectionsResponse:
       type: object
@@ -1086,6 +1166,73 @@ components:
           maximum: 10000
           description: How many sections of the file were already as it describes them
           example: 0
+
+    SectionCancellationRequest:
+      type: object
+      required:
+        - setCodes
+      properties:
+        setCodes:
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          description: >
+            The codes of the sets to remove with the section, each a set that the section is in. An empty list removes
+            only the registrations of the section itself. Assumption: no section is in more than 100 sets.
+          items:
+            type: string
+            minLength: 1
+            maxLength: 32
+            description: The code of a set, as in the section set import
+            example: "SIM101-1-CLASSES"
+          example:
+            - "SIM101-1-CLASSES"
+
+    SectionCancellationResponse:
+      type: object
+      required:
+        - sectionId
+        - cancelledAt
+        - setCodes
+        - removedCount
+        - removedInSetsCount
+      properties:
+        sectionId:
+          type: string
+          format: uuid
+          description: The ID of the cancelled section
+          example: "6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13"
+        cancelledAt:
+          type: string
+          format: date-time
+          description: When the section was cancelled, in UTC
+          example: "2026-12-23T03:00:00Z"
+        setCodes:
+          type: array
+          maxItems: 100
+          description: The codes of the sets removed with the section, as the first request named them
+          items:
+            type: string
+            minLength: 1
+            maxLength: 32
+            description: The code of a set
+            example: "SIM101-1-CLASSES"
+          example:
+            - "SIM101-1-CLASSES"
+        removedCount:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 2147483647
+          description: How many registrations in the section were removed
+          example: 12
+        removedInSetsCount:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 2147483647
+          description: How many registrations in other sections of the named sets were removed
+          example: 11
 
     SectionSetImportResponse:
       type: object
@@ -1342,6 +1489,7 @@ components:
             `REGISTERED` when the student is registered in the section, by this submission or an earlier one.
             Otherwise the error code that rejected the section, which took no seat:
             - `SECTION_NOT_FOUND`: no section of the round's term has this ID.
+            - `SECTION_CANCELLED`: the school cancelled the section.
             - `STUDENT_NOT_IN_ALLOWED_GROUP`: the section is open to some groups only, and the round's student list puts
               the student in none of them.
             - `SECTION_FULL`: the section has no seat left.
@@ -1358,6 +1506,7 @@ components:
           enum:
             - REGISTERED
             - SECTION_NOT_FOUND
+            - SECTION_CANCELLED
             - STUDENT_NOT_IN_ALLOWED_GROUP
             - SECTION_FULL
             - OTHER_SECTION_FAILED
@@ -1385,7 +1534,8 @@ components:
       properties:
         registrations:
           type: array
-          description: The registrations of the student in the term that are not dropped, ordered by section code
+          description: >
+            The registrations of the student in the term that are neither dropped nor removed, ordered by section code
           items:
             $ref: "#/components/schemas/StudentRegistrationResponse"
           example:

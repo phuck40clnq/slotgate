@@ -1,0 +1,41 @@
+{
+  "type": "record",
+  "name": "RegistrationRemoved",
+  "namespace": "com.example.seatinventory.events",
+  "doc": "The school removed a registration. Published on seat-inventory-registration-events, keyed by studentId.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": "string",
+      "doc": "The UUID of this event, by which a consumer applies it once"
+    },
+    {
+      "name": "occurredAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "When the registration was removed, in UTC"
+    },
+    {
+      "name": "tenantId",
+      "type": "string",
+      "doc": "The UUID of the tenant that removed the registration"
+    },
+    {
+      "name": "studentId",
+      "type": "string",
+      "doc": "The UUID of the student who was registered, the sub of the student ticket"
+    },
+    {
+      "name": "sectionId",
+      "type": "string",
+      "doc": "The UUID of the section"
+    },
+    {
+      "name": "reason",
+      "type": "string",
+      "doc": "SECTION_CANCELLED, or OTHER_SECTION_CANCELLED when another section of a set was; other values may follow"
+    }
+  ]
+}
