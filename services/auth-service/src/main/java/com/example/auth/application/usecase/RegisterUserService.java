@@ -1,6 +1,5 @@
 package com.example.auth.application.usecase;
 
-import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -70,12 +69,7 @@ public class RegisterUserService implements RegisterUserUseCase {
         // Step 2: Check if user already exists
         repository.findByEmail(command.email())
             .ifPresent(user -> {
-                throw new BusinessException(
-                    AuthBusinessErrorCode.USER_ALREADY_EXISTS,
-                    Map.of(
-                        "email", command.email()
-                    )
-                );
+                throw new BusinessException(AuthBusinessErrorCode.USER_ALREADY_EXISTS);
             });
 
         // Step 3: Create and save user
@@ -90,12 +84,7 @@ public class RegisterUserService implements RegisterUserUseCase {
             );
 
             if (ex.getErrorCode() == AuthInfrasErrorCode.DATABASE_CONSTRAINT_VIOLATION) {
-                throw new BusinessException(
-                    AuthBusinessErrorCode.USER_ALREADY_EXISTS,
-                    Map.of(
-                        "email", command.email()
-                    )
-                );
+                throw new BusinessException(AuthBusinessErrorCode.USER_ALREADY_EXISTS);
             }
             throw ex;
         }

@@ -3,6 +3,7 @@ package com.example.auth.adapter.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import lombok.RequiredArgsConstructor;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -18,7 +19,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
+import com.example.auth.application.port.out.AuthUserRepositoryPort;
 import com.example.auth.common.error.ErrorResponse;
+import com.example.auth.support.AuthUserFixtures;
 import com.example.auth.support.PostgresIntegrationTest;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
@@ -30,6 +33,7 @@ class AuthControllerIT extends PostgresIntegrationTest {
     private static final String REQUEST_ID = "0d3f7a52-1c84-4b6e-8f19-2a7c5e9d4b30";
 
     private final TestRestTemplate rest;
+    private final AuthUserRepositoryPort users;
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
@@ -64,6 +68,19 @@ class AuthControllerIT extends PostgresIntegrationTest {
         post(path, "{\"password\": unquotedPassword}");
 
         assertThat(output).contains(REQUEST_ID).doesNotContain("unquotedPassword");
+    }
+
+    @Test
+    void logsATakenEmailAsAWarningWithoutTheEmail(CapturedOutput output) {
+        String email = "already.registered@example.test";
+        users.save(AuthUserFixtures.user("00000000-0000-0000-0000-0000000000c1", email));
+
+        post("/api/v1/auth/register", "{\"email\": \"" + email + "\", \"password\": \"simulated-password\"}");
+
+        assertThat(output.getOut().lines().filter(line -> line.contains("USER_ALREADY_EXISTS")))
+            .singleElement().asString()
+            .contains("\"level\":\"WARN\"", REQUEST_ID);
+        assertThat(output).doesNotContain(email);
     }
 
     private ResponseEntity<ErrorResponse> post(String path, String body) {
