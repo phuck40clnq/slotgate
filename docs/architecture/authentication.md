@@ -27,7 +27,7 @@ sequenceDiagram
 | `POST /api/v1/auth/login` | Checks the password, publishes `UserLoggedIn`, returns an access token |
 | `GET /oauth2/jwks` | Serves the public key as a JSON Web Key Set |
 
-In every profile, `auth-service` accepts only these endpoints and `GET /actuator/health`, and answers every other path or method with `404` `RESOURCE_NOT_FOUND`, so it reveals nothing that exists there.
+`auth-service` opens `register` and `login` in the `local` profile only, because anyone could register on a public address. It accepts nothing else but the key set and `GET /actuator/health`, and answers every other path or method with `404` `RESOURCE_NOT_FOUND`, so it reveals nothing that exists there.
 
 ## Access token
 

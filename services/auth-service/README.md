@@ -1,6 +1,6 @@
 # auth-service
 
-The service that registers users, checks their passwords and issues the signed tokens the gateway verifies. For anyone who changes how users sign up or sign in.
+The service that registers users and checks their passwords, in the `local` profile only, and issues the signed tokens the gateway verifies. For anyone who changes how users sign up or sign in.
 
 ## Why it exists
 
@@ -25,7 +25,7 @@ The service consumes no event.
 |---|---|
 | `SERVICE_NAME` | Name in logs; defaults to `auth-service` |
 | `PORT` | HTTP port; defaults to `8082` |
-| `SPRING_PROFILES_ACTIVE` | `local` for the local database and Kafka at `localhost:9092` |
+| `SPRING_PROFILES_ACTIVE` | `local` for the local database, Kafka at `localhost:9092`, and registration and sign-in by password, which every other profile answers with `404` |
 | `DB_NAME`, `DB_USER`, `DB_PASS` | Database `slotgate_auth`; only `local` has defaults, which match `infrastructure/postgres/` |
 | `OAUTH_JWK_SET_URI` | Written into the `iss` claim of every token; required, without default |
 | `SCHEMA_REGISTRY_URL` | Schema Registry; defaults to `http://localhost:8081` |
@@ -71,9 +71,9 @@ This needs no Docker and no running database: the integration tests start their 
 - `ApiKeyPersistenceAdapterIT`: an API key is found by its hash, also once revoked with its revocation time, and a second key with the same hash is rejected
 - `ApiKeysTableIT`: the database rejects an API key row with an unknown environment, a malformed hash, a prefix that does not match its environment, or a revocation before its creation
 - `DatabaseCredentialsIT`: `dev` and `prod` take the database and its credentials from the environment only
-- `AuthControllerIT`: over HTTP, register and login answer `400` `INVALID_REQUEST` with the request ID when the email, the password or the whole body is missing, or the body is not JSON; no part of such a body is logged, nor an email that is already registered
-- `RegisterUserServiceIT`: when another request takes the email between the lookup and the save, the log names the broken constraint, not the email
-- `SecurityConfigIT`: over HTTP, register, login, `GET /oauth2/jwks` and `GET /actuator/health` pass the security chain, every other path and method gets `404` `RESOURCE_NOT_FOUND` with its request ID, and no default user exists
+- `AuthControllerIT`: over HTTP, in `local`, an incomplete registration or sign-in gets `400` `INVALID_REQUEST` with its request ID; neither its body nor an email already registered is logged
+- `RegisterUserServiceIT`: when two requests register one email, the log names the broken constraint, not the email
+- `SecurityConfigIT`: over HTTP, outside `local`, `GET /oauth2/jwks` and `GET /actuator/health` pass the security chain, every other path and method, `register` and `login` included, gets `404` `RESOURCE_NOT_FOUND` with its request ID, and no default user exists
 - `ApiKeyCommandsIT`: in the test JVM, whose output is no terminal, `create-api-key` refuses and stores nothing; `revoke-api-key` revokes a key or fails with `API_KEY_NOT_FOUND`; wrong arguments store nothing and are not logged
 - `RevokeApiKeyConcurrencyIT`: 2 and 50 parallel revocations of one key all report the one revocation time that the database keeps
 - `ClockConfigIT`: when the machine gives nanoseconds, as Linux does, a repeated revocation still reports the same time as the first

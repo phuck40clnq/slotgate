@@ -5,9 +5,11 @@ import java.io.IOException;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
@@ -18,7 +20,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Opens, in every profile, only the operations that callers outside the service use, and denies every other path.
+ * Opens only the operations that callers outside the service use, and denies every other path. Registration and
+ * sign-in by password open in the {@code local} profile only.
  */
 @Configuration
 // An API key command starts no web server, so it has no request to secure and no HttpSecurity to build one.
@@ -26,7 +29,11 @@ import jakarta.servlet.http.HttpServletResponse;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, ObjectMapper objectMapper) throws Exception {
+    public SecurityFilterChain securityFilterChain(
+        HttpSecurity http, ObjectMapper objectMapper, Environment environment
+    ) throws Exception {
+        // Anyone could register on a public address, so passwords stay a tool of local development.
+        AuthorizationDecision passwordSignIn = new AuthorizationDecision(environment.matchesProfiles("local"));
         http
             // Callers send credentials in the request, never in a cookie, so no forged request can carry them.
             .csrf(csrf -> csrf.disable())
@@ -34,7 +41,8 @@ public class SecurityConfig {
             // The default logout filter answers POST /logout before the rules below apply.
             .logout(logout -> logout.disable())
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login")
+                .access((authentication, context) -> passwordSignIn)
                 .requestMatchers(HttpMethod.GET, "/oauth2/jwks", "/actuator/health").permitAll()
                 .anyRequest().denyAll()
             )

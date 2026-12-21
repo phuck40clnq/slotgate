@@ -18,13 +18,16 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.ActiveProfiles;
 
 import com.example.auth.application.port.out.AuthUserRepositoryPort;
 import com.example.auth.common.error.ErrorResponse;
 import com.example.auth.support.AuthUserFixtures;
 import com.example.auth.support.PostgresIntegrationTest;
 
+// Registration and sign-in by password are open in the local profile only.
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("local")
 @ExtendWith(OutputCaptureExtension.class)
 @RequiredArgsConstructor
 class AuthControllerIT extends PostgresIntegrationTest {
