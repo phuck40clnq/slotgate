@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,8 @@ import com.example.auth.common.exception.BusinessException;
 import com.example.auth.domain.model.AuthUser;
 import com.example.auth.support.AuthUserFixtures;
 import com.example.auth.support.PostgresIntegrationTest;
+
+import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 
 @ExtendWith(OutputCaptureExtension.class)
 @RequiredArgsConstructor
@@ -37,7 +40,15 @@ class RegisterUserServiceIT extends PostgresIntegrationTest {
             .isInstanceOf(BusinessException.class)
             .hasFieldOrPropertyWithValue("errorCode", AuthBusinessErrorCode.USER_ALREADY_EXISTS);
 
-        assertThat(output).contains("auth_users_email_is_unique").doesNotContain(EMAIL);
+        assertThat(logOfTheService(output)).contains("auth_users_email_is_unique").doesNotContain(EMAIL);
+    }
+
+    // On Linux the PostgreSQL server of the test logs to the same output, from a thread of its own. Its line on the
+    // constraint names the email, and comes before or after the assertion.
+    private static String logOfTheService(CapturedOutput output) {
+        return output.getAll().lines()
+            .filter(line -> !line.contains(EmbeddedPostgres.class.getName()))
+            .collect(Collectors.joining("\n"));
     }
 
     // Finds no user, as a lookup does just before another request saves the same email.
