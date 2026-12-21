@@ -21,6 +21,16 @@ components:
         server never sends
         the key in `Authorization`, because the gateway reads every `Bearer` value there as a token and answers `401`.
 
+    gateway:
+      type: apiKey
+      in: header
+      name: X-Internal-Gateway-Secret
+      description: >
+        The secret that proves to a service that a request came through the gateway (ADR-0021). The gateway sets it on
+        every request it forwards, replacing any value the client sent, so a client never sends it and no operation
+        lists it. A service answers `403` (`GATEWAY_REQUIRED`) without it on every path except `GET /actuator/health`
+        and `GET /oauth2/jwks`.
+
   parameters:
     InternalUserId:
       name: X-Internal-User-Id

@@ -20,6 +20,10 @@ public record ErrorResponse(String code, String message, String traceId) {
         return new ErrorResponse("METHOD_NOT_ALLOWED", "This path does not serve this method", MDC.get("traceId"));
     }
 
+    public static ErrorResponse gatewayRequired() {
+        return new ErrorResponse("GATEWAY_REQUIRED", "Send this request through the gateway", MDC.get("traceId"));
+    }
+
     public static ErrorResponse serviceUnavailable() {
         return new ErrorResponse("SERVICE_UNAVAILABLE", "Service temporarily unavailable", MDC.get("traceId"));
     }

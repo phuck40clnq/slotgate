@@ -10,6 +10,7 @@ Credentials stay in one service, so no other service ever sees a password. It ow
 
 - The endpoints and the tokens are described in [authentication](../../docs/architecture/authentication.md).
 - The [auth contract](../../contracts/openapi/auth/auth.openapi.yaml) describes the student tickets and the key set. Registration and sign-in have no contract, and `POST /api/v1/auth/student-ticket-renewals` is not built.
+- Every request except `GET /oauth2/jwks` and `GET /actuator/health` needs the `X-Internal-Gateway-Secret` that the gateway adds, and gets `403` without it ([ADR-0021](../../docs/adr/0021-admit-only-requests-that-carry-the-secret-of-the-gateway.md)).
 - Events, defined in `contracts/avro/auth/events/`:
 
 | Event | Topic | Published when |
@@ -26,6 +27,7 @@ The service consumes no event.
 | `SERVICE_NAME` | Name in logs; defaults to `auth-service` |
 | `PORT` | HTTP port; defaults to `8082` |
 | `SPRING_PROFILES_ACTIVE` | `local` for the local database, Kafka at `localhost:9092`, and registration and sign-in by password, which every other profile answers with `404` |
+| `GATEWAY_SECRET` | Proves that a request came through the gateway; at least 32 characters, required outside `local`, whose default is public |
 | `DB_NAME`, `DB_USER`, `DB_PASS` | Database `slotgate_auth`; only `local` has defaults, which match `infrastructure/postgres/` |
 | `OAUTH_JWK_SET_URI` | Written into the `iss` claim of every token; required, without default |
 | `SCHEMA_REGISTRY_URL` | Schema Registry; defaults to `http://localhost:8081` |
@@ -39,11 +41,11 @@ cd services/auth-service
 SPRING_PROFILES_ACTIVE=local OAUTH_JWK_SET_URI=http://localhost:8082/oauth2/jwks ./mvnw spring-boot:run
 ```
 
-Registering and signing in publish events, so they need Kafka and Schema Registry from [`infrastructure/kafka/`](../../infrastructure/kafka/README.md).
+Only registering and signing in need Kafka and Schema Registry, from [`infrastructure/kafka/`](../../infrastructure/kafka/README.md), because they publish events.
 
 ### API keys
 
-The commands of [ADR-0012](../../docs/adr/0012-issue-student-tickets-to-school-servers-that-present-an-api-key.md) create and revoke the API key of a school's server. They start no web server and exit when done:
+The commands of [ADR-0012](../../docs/adr/0012-issue-student-tickets-to-school-servers-that-present-an-api-key.md) create and revoke the API key of a school's server. They start no web server:
 
 ```bash
 cd services/auth-service
@@ -53,9 +55,8 @@ SPRING_PROFILES_ACTIVE=local OAUTH_JWK_SET_URI=http://localhost:8082/oauth2/jwks
 
 - `--tenant` takes the ID of the school's tenant, which every ticket of the key names. No service checks that the tenant exists yet.
 - `--environment` takes `sandbox` or `live`.
-- `create-api-key` prints the key once, alone on its line, and only to an interactive terminal, as [JAVA-44](../../docs/standards/java.md#logging) requires.
-- The log line `API key created` never holds the key. Without a terminal, `create-api-key` creates no key and exits with `1`.
-- The exit code is `0` when done, `1` when refused or failed, as with `API_KEY_NOT_FOUND`, and `2` for wrong arguments. Maven shows a code other than `0` in `Process terminated with exit code`.
+- `create-api-key` prints the key once, alone on its line, and only to an interactive terminal, as [JAVA-44](../../docs/standards/java.md#logging) requires. Without a terminal it creates no key and exits with `1`.
+- The exit code is `0` when done, `1` when refused or failed, and `2` for wrong arguments.
 
 ## Test
 
@@ -67,21 +68,20 @@ cd services/auth-service
 This needs no Docker: the integration tests start their own PostgreSQL ([ADR-0004](../../docs/adr/0004-run-integration-tests-on-embedded-postgresql.md)) and signing keys.
 
 - `MigrationIT`: the service applies every migration at start-up
-- `AuthUserPersistenceAdapterIT`: a user is found by email, and a second user with the same email is rejected
-- `ApiKeyPersistenceAdapterIT`: an API key is found by its hash, also once revoked, and a second key with the same hash is rejected
-- `ApiKeysTableIT`: the database rejects an inconsistent API key row, such as an active key without a tenant
-- `DatabaseCredentialsIT`: `dev` and `prod` take the database and its credentials from the environment only
 - `ApiKeyTenantMigrationIT`: a key made before keys had a tenant is revoked, and an earlier revocation keeps its time
-- `StudentTicketControllerIT`: an active API key gets a ticket that the key set verifies; a missing or revoked key gets `401`, a wrong student ID `400`, and no key reaches the log
+- `AuthUserPersistenceAdapterIT`: a second user with the same email is rejected
+- `ApiKeyPersistenceAdapterIT`: an API key is found by its hash, and a second key with the same hash is rejected
+- `ApiKeysTableIT`: the database rejects an inconsistent API key row, such as an active key without a tenant
+- `DatabaseCredentialsIT`: outside `local`, the database and its credentials come from the environment only
 - `DatabaseUnavailableIT`: a ticket request gets `503` while the database is down
-- `AuthControllerIT`: over HTTP, in `local`, an incomplete registration or sign-in gets `400` `INVALID_REQUEST` with its request ID; neither its body nor an email already registered is logged
+- `GatewaySecretFilterIT`: a request without the secret of the gateway gets `403`, and a wrong secret is not logged
+- `StudentTicketControllerIT`: an active API key gets a ticket that the key set verifies; any other key gets `401`, a wrong student ID `400`, and no key reaches the log
+- `AuthControllerIT`: in `local`, an incomplete registration or sign-in gets `400`; neither its body nor an email already registered is logged
 - `RegisterUserServiceIT`: when two requests register one email, the log names the broken constraint, not the email
-- `SecurityConfigIT`: outside `local`, only ticket requests, `GET /oauth2/jwks` and `GET /actuator/health` pass; every other path, `register` and `login` included, gets `404`, and no default user exists
-- `ApiKeyCommandsIT`: without a terminal, `create-api-key` refuses and stores nothing; `revoke-api-key` revokes a key or fails; wrong arguments store nothing and are not logged
-- `RevokeApiKeyConcurrencyIT`: parallel revocations of one key all report the revocation time that the database keeps
-- `ClockConfigIT`: when the machine gives nanoseconds, as Linux does, a repeated revocation still reports the same time as the first
-- `ApiKeyCommandsInTerminalIT`: in a JVM of its own under a pseudo-terminal from `script`, `create-api-key` prints only the key, stores its hash, and logs no key
-- `SystemConsoleTerminalIT`: with output redirected to a file, `create-api-key` refuses, also when `jdk.console` names another console provider
+- `SecurityConfigIT`: outside `local`, only ticket requests, `GET /oauth2/jwks` and `GET /actuator/health` pass; every other path, `register` and `login` included, gets `404`
+- `ApiKeyCommandsIT`: `revoke-api-key` revokes a key or fails, and wrong arguments store nothing and are not logged
+- `ApiKeyCommandsInTerminalIT`, `SystemConsoleTerminalIT`: `create-api-key` prints only the key, logs no key, and refuses without a terminal
+- `RevokeApiKeyConcurrencyIT`, `ClockConfigIT`: every revocation of one key reports the time that the database keeps
 
 ## Details
 

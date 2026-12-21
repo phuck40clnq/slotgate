@@ -42,6 +42,14 @@ public record ErrorResponse(
         );
     }
 
+    public static ErrorResponse gatewayRequired() {
+        return new ErrorResponse(
+            "GATEWAY_REQUIRED",
+            "Send this request through the gateway",
+            MDC.get("traceId")
+        );
+    }
+
     public static ErrorResponse internal() {
         return new ErrorResponse(
             "INTERNAL_ERROR",

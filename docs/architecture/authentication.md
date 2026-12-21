@@ -59,6 +59,8 @@ A student ticket also carries `scope`, `azp`, `tenant`, `auth_time` and `jti`, w
 
 ## In the services
 
+`auth-service` and `seat-inventory-service` first check that the request carries the secret of the gateway, because `X-Internal-User-Id` proves nothing when a caller can skip the gateway ([ADR-0021](../adr/0021-admit-only-requests-that-carry-the-secret-of-the-gateway.md)).
+
 A service reads the caller only from `X-Internal-User-Id` and never sees a password or a token. Each service decides from its own data what the caller may do, because tokens carry no permissions.
 
 ## Details

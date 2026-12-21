@@ -20,11 +20,9 @@ The contract is [seat-inventory.openapi.yaml](../../contracts/openapi/seat-inven
 | `POST /api/v1/seat-inventory/sections/{sectionId}/holds/{holdId}/confirmation` | Confirm the student's hold before it expires |
 | `GET /api/v1/seat-inventory/me/holds` | List the current holds of the student in `X-Internal-User-Id` |
 
-Health and metrics are at `/actuator/health` and `/actuator/metrics`. The service publishes no event, so nothing outside it learns that a hold was confirmed or expired.
+Every request except `GET /actuator/health` needs the `X-Internal-Gateway-Secret` that the gateway adds, and gets `403` without it ([ADR-0021](../../docs/adr/0021-admit-only-requests-that-carry-the-secret-of-the-gateway.md)). The service publishes no event.
 
 ## Configuration
-
-The variables are listed in `.env.example`.
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -32,6 +30,7 @@ The variables are listed in `.env.example`.
 | `SERVICE_NAME` | `seat-inventory-service` | The application name |
 | `SPRING_PROFILES_ACTIVE` | None | `local` connects to the PostgreSQL server on the host |
 | `DB_NAME`, `DB_USER`, `DB_PASS` | `slotgate_seat_inventory` | The database, role and password of the `local` profile, on `localhost:5432` |
+| `GATEWAY_SECRET` | Only in `local`, and public | The secret that proves a request came through the gateway, at least 32 characters |
 | `SEAT_HOLD_TTL` | `PT5M` | How long a student has to confirm a hold |
 | `SEAT_HOLD_SWEEP_INTERVAL` | `PT5S` | The pause between two sweeps that give the seats of expired holds back |
 | `SEAT_HOLD_SWEEP_ENABLED` | `true` | `false` stops this instance from sweeping |
@@ -49,13 +48,13 @@ cd services/seat-inventory-service
 SPRING_PROFILES_ACTIVE=local ./mvnw spring-boot:run
 ```
 
-To open the simulated sections of [simulated-sections.json](scripts/simulated-sections.json) in the running service, run the script below. It needs `curl` and `jq`, and skips a section whose code exists:
+The script below needs `curl` and `jq`. It opens the [simulated sections](scripts/simulated-sections.json) in the running service, and skips a section whose code exists:
 
 ```bash
 services/seat-inventory-service/scripts/seed-simulated-sections.sh
 ```
 
-`SEAT_INVENTORY_URL` points it at another instance than `http://localhost:8084`.
+For another instance, set `SEAT_INVENTORY_URL` and its `GATEWAY_SECRET`.
 
 ## Test
 
@@ -64,9 +63,9 @@ cd services/seat-inventory-service
 ./mvnw verify
 ```
 
-This needs no Docker or running database: integration tests start their own PostgreSQL ([ADR-0004](../../docs/adr/0004-run-integration-tests-on-embedded-postgresql.md)).
+This needs no Docker: the tests start their own PostgreSQL ([ADR-0004](../../docs/adr/0004-run-integration-tests-on-embedded-postgresql.md)).
 
-Each scenario of the table runs on demand, by its name, and prints its before and after numbers:
+Each scenario runs on demand, by its name, and prints its numbers:
 
 ```bash
 cd services/seat-inventory-service
@@ -95,7 +94,7 @@ The hold is saved before the seat is claimed. In `SeatHoldPersistenceAdapter`, a
 
 ### How holds end
 
-A hold lasts `SEAT_HOLD_TTL`. The student confirms it before then, or a sweep every `SEAT_HOLD_SWEEP_INTERVAL` expires it and gives the seat back, one section per transaction. Both are conditional updates on `status = 'HELD'`, so a hold ends one way only. See [ADR-0007](../../docs/adr/0007-expire-unconfirmed-seat-holds-with-a-periodic-sweep.md).
+A hold lasts `SEAT_HOLD_TTL`. The student confirms it before then, or a sweep every `SEAT_HOLD_SWEEP_INTERVAL` expires it and gives the seat back, one section per transaction. See [ADR-0007](../../docs/adr/0007-expire-unconfirmed-seat-holds-with-a-periodic-sweep.md).
 
 Under load a sweep shares the connection pool with requests and takes seconds, so a seat comes back several intervals after its hold expired. See [ADR-0008](../../docs/adr/0008-index-held-holds-by-expiry-for-the-sweep.md).
 

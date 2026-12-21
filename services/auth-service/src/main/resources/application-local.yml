@@ -14,3 +14,7 @@ spring:
     properties:
       hibernate:
         '[format_sql]': true
+
+# Public, so it protects nothing: any other profile needs a secret of its own.
+gateway-secret:
+  value: ${GATEWAY_SECRET:local-gateway-secret-which-protects-nothing}

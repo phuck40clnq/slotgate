@@ -18,6 +18,7 @@ The scripts read these variables, passed as `-e NAME=value`:
 | `RUN_ID` | Both | Names the run, in at most 17 characters; the codes of the sections it opens start with `load-<RUN_ID>-`, so each run needs a new one |
 | `STUDENTS_FILE` | Both | A JSON array of `{"student": "<UUID>", "token": "<token>"}`, where each token is one the gateway accepts and whose `sub` is that student. Give an absolute path, because k6 reads a relative one from the folder of the script |
 | `SEAT_INVENTORY_URL`, `GATEWAY_URL` | Both | Default to `http://localhost:8084` and `http://localhost:8080` |
+| `GATEWAY_SECRET` | Both | The secret of `seat-inventory-service`, sent when a script calls it directly; defaults to the one of the `local` profile |
 | `ROUTE` | `gateway-hold-latency.js` | `direct` sends holds to `seat-inventory-service`, `gateway` sends them through the gateway |
 | `VUS` | `gateway-hold-latency.js` | Concurrent virtual users; defaults to `10` |
 | `WARMUP_HOLDS`, `MEASURED_HOLDS` | `gateway-hold-latency.js` | Holds sent before measuring and measured holds; default to `200` and `2000` |

@@ -5,6 +5,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 import org.slf4j.MDC;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -17,7 +19,9 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Puts the request ID into the MDC, so that every log line and error response carries it.
  */
+// Runs first, so a request that GatewaySecretFilter refuses also gets its request ID (SVC-08, API-21).
 @Component
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @Slf4j
 public class RequestIdFilter extends OncePerRequestFilter {
 

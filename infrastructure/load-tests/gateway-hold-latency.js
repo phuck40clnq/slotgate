@@ -12,6 +12,8 @@ const VUS = Number(__ENV.VUS || 10);
 const WARMUP_HOLDS = Number(__ENV.WARMUP_HOLDS || 200);
 const MEASURED_HOLDS = Number(__ENV.MEASURED_HOLDS || 2000);
 const SEAT_INVENTORY_URL = __ENV.SEAT_INVENTORY_URL || 'http://localhost:8084';
+// The secret that seat-inventory-service asks of a caller that skips the gateway (ADR-0021).
+const GATEWAY_SECRET = __ENV.GATEWAY_SECRET || 'local-gateway-secret-which-protects-nothing';
 const GATEWAY_URL = __ENV.GATEWAY_URL || 'http://localhost:8080';
 
 // Each entry is {"student": "<uuid>", "token": "<token whose sub is that student>"}.
@@ -51,7 +53,10 @@ export function setup() {
     const response = http.post(
       `${SEAT_INVENTORY_URL}/api/v1/seat-inventory/sections`,
       JSON.stringify({ code: `load-${RUN_ID}-${index}`, title: 'Load test section', capacity: STUDENTS.length }),
-      { headers: { 'Content-Type': 'application/json' }, tags: { phase: 'setup' } },
+      {
+        headers: { 'Content-Type': 'application/json', 'X-Internal-Gateway-Secret': GATEWAY_SECRET },
+        tags: { phase: 'setup' },
+      },
     );
     if (response.status !== 201) {
       throw new Error(`Opening section ${index} answered ${response.status}: ${response.body}`);
@@ -69,7 +74,7 @@ export default function (data) {
 
   const response = ROUTE === 'direct'
     ? http.post(`${SEAT_INVENTORY_URL}/api/v1/seat-inventory/sections/${sectionId}/holds`, null, {
-      headers: { 'X-Internal-User-Id': student.student },
+      headers: { 'X-Internal-User-Id': student.student, 'X-Internal-Gateway-Secret': GATEWAY_SECRET },
       tags: { phase },
     })
     : http.post(`${GATEWAY_URL}/api/seat-inventory/sections/${sectionId}/holds`, null, {

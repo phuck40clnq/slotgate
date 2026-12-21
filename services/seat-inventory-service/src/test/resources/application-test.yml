@@ -1,3 +1,6 @@
+gateway-secret:
+  value: test-gateway-secret-of-32-characters
+
 spring:
   datasource:
     hikari:

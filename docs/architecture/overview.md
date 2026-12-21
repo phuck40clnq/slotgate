@@ -23,8 +23,9 @@ flowchart LR
 
 1. A client calls the gateway at `/api/<service>/...`.
 2. The gateway verifies the JWT against the JWKS that `auth-service` serves at `/oauth2/jwks`, except on `/api/auth/**` and `/api/test/**`.
-3. The gateway sets `X-Internal-User-Id` to the subject of the token, rewrites the path to `/api/v1/<service>/...` and forwards the request.
-4. The service reads the caller only from `X-Internal-User-Id`, following CORE-12, and answers errors in the format of [the error contract](../../contracts/openapi/error/error.openapi.yaml).
+3. The gateway sets `X-Internal-User-Id` to the subject of the token and `X-Internal-Gateway-Secret` to the secret it shares with the services, rewrites the path to `/api/v1/<service>/...` and forwards the request.
+4. `auth-service` and `seat-inventory-service` answer `403` to a request without that secret ([ADR-0021](../adr/0021-admit-only-requests-that-carry-the-secret-of-the-gateway.md)).
+5. The service reads the caller only from `X-Internal-User-Id`, following CORE-12, and answers errors in the format of [the error contract](../../contracts/openapi/error/error.openapi.yaml).
 
 ## Events
 
