@@ -22,8 +22,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Runs {@code create-api-key --environment sandbox|live} and {@code revoke-api-key <id>}, the commands of ADR-0012,
- * when the service starts with one of them as an argument.
+ * Runs {@code create-api-key --tenant <id> --environment sandbox|live} and {@code revoke-api-key <id>}, the commands
+ * of ADR-0012, when the service starts with one of them as an argument.
  */
 @Slf4j
 @Component
@@ -36,8 +36,10 @@ public class ApiKeyCommands implements ApplicationRunner, ExitCodeGenerator {
 
     private static final String CREATE_API_KEY = "create-api-key";
     private static final String REVOKE_API_KEY = "revoke-api-key";
+    private static final String TENANT_OPTION = "--tenant";
     private static final String ENVIRONMENT_OPTION = "--environment";
-    private static final String USAGE = "Usage: create-api-key --environment sandbox|live, or revoke-api-key <id>";
+    private static final String USAGE =
+        "Usage: create-api-key --tenant <id> --environment sandbox|live, or revoke-api-key <id>";
     private static final Pattern UUID_FORMAT =
         Pattern.compile("\\p{XDigit}{8}-\\p{XDigit}{4}-\\p{XDigit}{4}-\\p{XDigit}{4}-\\p{XDigit}{12}");
 
@@ -91,8 +93,8 @@ public class ApiKeyCommands implements ApplicationRunner, ExitCodeGenerator {
 
     private int createAndPrint(CreateApiKeyCommand command, TerminalAccess.Available terminalAccess) {
         CreateApiKeyResult created = createApiKey.create(command);
-        log.info("API key created, printed below once: id={}, environment={}, keyPrefix={}", created.id(),
-            created.environment(), created.keyPrefix());
+        log.info("API key created, printed below once: id={}, tenantId={}, environment={}, keyPrefix={}", created.id(),
+            created.tenantId(), created.environment(), created.keyPrefix());
         terminalAccess.writer().println(created.key());
         terminalAccess.writer().flush();
         return EXIT_SUCCEEDED;
@@ -121,10 +123,12 @@ public class ApiKeyCommands implements ApplicationRunner, ExitCodeGenerator {
     }
 
     private static Optional<CreateApiKeyCommand> createCommandOf(List<String> commandArguments) {
-        if (commandArguments.size() != 2 || !ENVIRONMENT_OPTION.equals(commandArguments.getFirst())) {
+        if (commandArguments.size() != 4 || !TENANT_OPTION.equals(commandArguments.getFirst())
+                || !ENVIRONMENT_OPTION.equals(commandArguments.get(2))) {
             return Optional.empty();
         }
-        return CreateApiKeyCommand.forEnvironment(commandArguments.get(1));
+        return idOf(commandArguments.subList(1, 2))
+            .flatMap(tenantId -> CreateApiKeyCommand.forTenant(tenantId, commandArguments.get(3)));
     }
 
     private static Optional<UUID> idOf(List<String> commandArguments) {

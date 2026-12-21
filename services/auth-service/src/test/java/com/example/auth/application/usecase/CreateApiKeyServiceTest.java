@@ -19,7 +19,8 @@ import com.example.auth.support.InMemoryApiKeys;
 class CreateApiKeyServiceTest {
 
     private static final UUID ID = UUID.fromString("00000000-0000-0000-0000-0000000000e1");
-    private static final CreateApiKeyCommand SANDBOX = new CreateApiKeyCommand(ApiKeyEnvironment.SANDBOX);
+    private static final CreateApiKeyCommand SANDBOX =
+        new CreateApiKeyCommand(ApiKeyFixtures.grant(ApiKeyEnvironment.SANDBOX));
 
     private final InMemoryApiKeys apiKeys = new InMemoryApiKeys();
     private final CreateApiKeyService service = new CreateApiKeyService(apiKeys, () -> ID,
@@ -31,6 +32,7 @@ class CreateApiKeyServiceTest {
 
         assertThat(result)
             .returns(ID, CreateApiKeyResult::id)
+            .returns(ApiKeyFixtures.TENANT_ID, CreateApiKeyResult::tenantId)
             .returns("SANDBOX", CreateApiKeyResult::environment)
             .returns(ApiKeyFixtures.SANDBOX_KEY_PREFIX, CreateApiKeyResult::keyPrefix)
             .returns(ApiKeyFixtures.CREATED_AT, CreateApiKeyResult::createdAt)

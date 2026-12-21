@@ -16,6 +16,8 @@ import com.example.auth.application.dto.command.CreateApiKeyCommand;
 import com.example.auth.application.dto.command.RevokeApiKeyCommand;
 import com.example.auth.application.port.in.CreateApiKeyUseCase;
 import com.example.auth.application.port.in.RevokeApiKeyUseCase;
+import com.example.auth.domain.model.ApiKeyEnvironment;
+import com.example.auth.support.ApiKeyFixtures;
 import com.example.auth.support.PostgresIntegrationTest;
 import com.example.auth.support.TickingClock;
 
@@ -28,7 +30,7 @@ class ClockConfigIT extends PostgresIntegrationTest {
 
     @Test
     void givesOneRevocationTheSameTimeBeforeAndAfterItIsStored() {
-        UUID id = createApiKey.create(CreateApiKeyCommand.forEnvironment("sandbox").orElseThrow()).id();
+        UUID id = createApiKey.create(new CreateApiKeyCommand(ApiKeyFixtures.grant(ApiKeyEnvironment.SANDBOX))).id();
         RevokeApiKeyCommand command = new RevokeApiKeyCommand(id);
         Instant firstAnswer = revokeApiKey.revoke(command).revokedAt();
 

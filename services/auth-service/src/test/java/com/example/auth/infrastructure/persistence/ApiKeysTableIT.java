@@ -6,6 +6,7 @@ import java.sql.Timestamp;
 import java.util.UUID;
 
 import lombok.RequiredArgsConstructor;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -18,8 +19,8 @@ import com.example.auth.support.PostgresIntegrationTest;
 class ApiKeysTableIT extends PostgresIntegrationTest {
 
     private static final String INSERT = """
-        INSERT INTO api_keys (id, environment, key_hash, key_prefix, created_at, revoked_at)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO api_keys (id, tenant_id, environment, key_hash, key_prefix, created_at, revoked_at)
+        VALUES (?, '00000000-0000-0000-0000-0000000000aa', ?, ?, ?, ?, ?)
         """;
 
     private final JdbcTemplate jdbc;
@@ -42,5 +43,18 @@ class ApiKeysTableIT extends PostgresIntegrationTest {
             createdAt, revokedAt))
             .isInstanceOf(DataIntegrityViolationException.class)
             .hasMessageContaining(constraint);
+    }
+
+    @Test
+    void rejectsAnActiveKeyOfNoTenant() {
+        UUID id = UUID.fromString("00000000-0000-0000-0000-0000000000e6");
+
+        assertThatThrownBy(() -> jdbc.update("""
+            INSERT INTO api_keys (id, tenant_id, environment, key_hash, key_prefix, created_at)
+            VALUES (?, '00000000-0000-0000-0000-000000000000', 'SANDBOX', ?, ?, ?)
+            """, id, ApiKeyFixtures.hash('9'), ApiKeyFixtures.SANDBOX_KEY_PREFIX,
+            Timestamp.from(ApiKeyFixtures.CREATED_AT)))
+            .isInstanceOf(DataIntegrityViolationException.class)
+            .hasMessageContaining("api_keys_active_key_has_a_tenant");
     }
 }

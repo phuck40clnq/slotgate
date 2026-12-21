@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.TransactionException;
 
 import com.example.auth.application.port.out.ApiKeyRepositoryPort;
 import com.example.auth.common.error.AuthInfrasErrorCode;
@@ -35,7 +36,7 @@ public class ApiKeyPersistenceAdapter implements ApiKeyRepositoryPort {
     public Optional<ApiKey> findByHash(String keyHash) {
         try {
             return repository.findByKeyHash(keyHash).map(JpaApiKeyEntity::toDomain);
-        } catch (DataAccessException exception) {
+        } catch (DataAccessException | TransactionException exception) {
             throw new InfrastructureException(AuthInfrasErrorCode.DATABASE_UNAVAILABLE, exception);
         }
     }

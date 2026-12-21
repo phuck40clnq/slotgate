@@ -2,6 +2,8 @@ package com.example.auth.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Map;
+
 import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -38,6 +40,14 @@ class SecurityConfigIT extends PostgresIntegrationTest {
         ResponseEntity<String> response = rest.getForEntity(path, String.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
+    void letsTicketRequestsReachTheController() {
+        // The controller rejects the empty body, which the security chain would have denied first.
+        ResponseEntity<String> response = rest.postForEntity("/api/v1/auth/student-tickets", Map.of(), String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
     @ParameterizedTest

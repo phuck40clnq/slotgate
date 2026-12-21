@@ -11,6 +11,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.example.auth.support.ApiKeyFixtures;
 import com.example.auth.support.AuthServiceProcess;
 import com.example.auth.support.PostgresIntegrationTest;
 
@@ -18,7 +19,8 @@ import com.example.auth.support.PostgresIntegrationTest;
 @RequiredArgsConstructor
 class SystemConsoleTerminalIT extends PostgresIntegrationTest {
 
-    private static final List<String> CREATE_SANDBOX_KEY = List.of("create-api-key", "--environment", "sandbox");
+    private static final List<String> CREATE_SANDBOX_KEY = List.of("create-api-key", "--tenant",
+        ApiKeyFixtures.TENANT_ID.toString(), "--environment", "sandbox");
 
     private final Environment environment;
     private final JdbcTemplate jdbc;

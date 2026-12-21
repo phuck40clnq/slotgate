@@ -43,6 +43,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login")
                 .access((authentication, context) -> passwordSignIn)
+                // The use case checks the API key itself, as it does a password (ADR-0012).
+                .requestMatchers(HttpMethod.POST, "/api/v1/auth/student-tickets").permitAll()
                 .requestMatchers(HttpMethod.GET, "/oauth2/jwks", "/actuator/health").permitAll()
                 .anyRequest().denyAll()
             )

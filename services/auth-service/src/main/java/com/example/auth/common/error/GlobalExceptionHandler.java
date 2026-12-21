@@ -3,6 +3,7 @@ package com.example.auth.common.error;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -24,7 +25,7 @@ public class GlobalExceptionHandler {
             ex.getParams()
         );
         return ResponseEntity
-            .status(HttpStatus.BAD_REQUEST)
+            .status(statusOf(ex.getErrorCode()))
             .body(ErrorResponse.from(ex));
     }
 
@@ -38,7 +39,7 @@ public class GlobalExceptionHandler {
         );
         return ResponseEntity
             .status(HttpStatus.SERVICE_UNAVAILABLE)
-            .body(ErrorResponse.from(ex));
+            .body(ErrorResponse.serviceUnavailable());
     }
 
     @ExceptionHandler({
@@ -53,7 +54,7 @@ public class GlobalExceptionHandler {
     }
 
     // The message of the exception quotes the part of the body that is no JSON, which may be a password (CODE-32).
-    @ExceptionHandler(HttpMessageNotReadableException.class)
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentNotValidException.class})
     ResponseEntity<ErrorResponse> handleUnreadableBody() {
         log.warn("Invalid request: the body is missing or is not the expected JSON");
         return ResponseEntity
@@ -71,6 +72,12 @@ public class GlobalExceptionHandler {
         return ResponseEntity
             .status(HttpStatus.INTERNAL_SERVER_ERROR)
             .body(ErrorResponse.internal());
+    }
+
+    private static HttpStatus statusOf(ErrorCode errorCode) {
+        boolean unknownCaller = errorCode == AuthBusinessErrorCode.API_KEY_INVALID
+            || errorCode == AuthBusinessErrorCode.API_KEY_REVOKED;
+        return unknownCaller ? HttpStatus.UNAUTHORIZED : HttpStatus.BAD_REQUEST;
     }
 
 }

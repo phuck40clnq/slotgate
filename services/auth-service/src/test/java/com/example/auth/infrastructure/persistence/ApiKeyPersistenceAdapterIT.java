@@ -35,7 +35,7 @@ class ApiKeyPersistenceAdapterIT extends PostgresIntegrationTest {
 
         assertThat(found).get()
             .returns(apiKey.getId(), ApiKey::getId)
-            .returns(apiKey.getEnvironment(), ApiKey::getEnvironment)
+            .returns(apiKey.getGrant(), ApiKey::getGrant)
             .returns(apiKey.getKeyPrefix(), ApiKey::getKeyPrefix)
             .returns(apiKey.getCreatedAt(), ApiKey::getCreatedAt)
             .returns(new ApiKeyState.Active(), ApiKey::getState);

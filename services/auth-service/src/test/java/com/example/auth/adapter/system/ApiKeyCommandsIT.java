@@ -32,7 +32,9 @@ class ApiKeyCommandsIT extends PostgresIntegrationTest {
     void refusesWithoutTerminalAndStoresNoKey(CapturedOutput output) {
         int keysBefore = countKeys();
 
-        int exitCode = commands.execute(new String[] {"create-api-key", "--environment", "sandbox"});
+        int exitCode = commands.execute(new String[] {
+            "create-api-key", "--tenant", ApiKeyFixtures.TENANT_ID.toString(), "--environment", "sandbox"
+        });
 
         assertThat(exitCode).isEqualTo(ApiKeyCommands.EXIT_FAILED);
         assertThat(countKeys()).isEqualTo(keysBefore);
@@ -63,9 +65,11 @@ class ApiKeyCommandsIT extends PostgresIntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {
         "create-api-key",
-        "create-api-key --environment",
-        "create-api-key --environment test",
-        "create-api-key --environment SANDBOX",
+        "create-api-key --environment sandbox",
+        "create-api-key --tenant not-a-uuid --environment sandbox",
+        "create-api-key --tenant 00000000-0000-0000-0000-0000000000aa --environment",
+        "create-api-key --tenant 00000000-0000-0000-0000-0000000000aa --environment test",
+        "create-api-key --tenant 00000000-0000-0000-0000-0000000000aa --environment SANDBOX",
         "create-api-key --environment sandbox --environment live",
         "create-api-key sandbox",
         "revoke-api-key",

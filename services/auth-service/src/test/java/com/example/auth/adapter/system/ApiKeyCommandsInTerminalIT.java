@@ -22,7 +22,8 @@ import com.example.auth.support.PostgresIntegrationTest;
 @RequiredArgsConstructor
 class ApiKeyCommandsInTerminalIT extends PostgresIntegrationTest {
 
-    private static final List<String> CREATE_SANDBOX_KEY = List.of("create-api-key", "--environment", "sandbox");
+    private static final List<String> CREATE_SANDBOX_KEY = List.of("create-api-key", "--tenant",
+        ApiKeyFixtures.TENANT_ID.toString(), "--environment", "sandbox");
     private static final String SANDBOX_KEY_FORMAT = "sg_sandbox_[A-Za-z0-9_-]{43}";
     private static final String LOG_FILE = "logs/auth-service.jsonl";
 
@@ -42,6 +43,7 @@ class ApiKeyCommandsInTerminalIT extends PostgresIntegrationTest {
         AuthServiceProcess.Run run = AuthServiceProcess.inTerminal(environment, folder, CREATE_SANDBOX_KEY);
 
         assertThat(apiKeys.findByHash(ApiKey.hashOf(run.printedLines().getFirst()))).get()
+            .returns(ApiKeyFixtures.TENANT_ID, apiKey -> apiKey.getGrant().tenantId())
             .returns(new ApiKeyState.Active(), ApiKey::getState);
     }
 

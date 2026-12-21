@@ -25,17 +25,17 @@ public class ApiKey {
     private static final int SHOWN_LENGTH = 6;
 
     private final UUID id;
-    private final ApiKeyEnvironment environment;
+    private final ApiKeyGrant grant;
     private final String keyHash;
     private final String keyPrefix;
     private final Instant createdAt;
     private final ApiKeyState state;
 
     public ApiKey(
-        UUID id, ApiKeyEnvironment environment, String keyHash, String keyPrefix, Instant createdAt, ApiKeyState state
+        UUID id, ApiKeyGrant grant, String keyHash, String keyPrefix, Instant createdAt, ApiKeyState state
     ) {
         this.id = Objects.requireNonNull(id, "id");
-        this.environment = Objects.requireNonNull(environment, "environment");
+        this.grant = Objects.requireNonNull(grant, "grant");
         this.keyHash = Objects.requireNonNull(keyHash, "keyHash");
         this.keyPrefix = Objects.requireNonNull(keyPrefix, "keyPrefix");
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
@@ -46,6 +46,7 @@ public class ApiKey {
         if (!SHA256_HEX.matcher(keyHash).matches()) {
             throw new IllegalArgumentException("keyHash must be 64 lower-case hexadecimal characters");
         }
+        ApiKeyEnvironment environment = grant.environment();
         if (!keyPrefix.startsWith(environment.keyStart())
                 || !SHOWN_CHARACTERS.matcher(keyPrefix.substring(environment.keyStart().length())).matches()) {
             throw new IllegalArgumentException("keyPrefix must be the start of a " + environment + " key");
@@ -55,15 +56,16 @@ public class ApiKey {
     /**
      * Makes an active key from a whole new key, of which it keeps only the hash and the first characters.
      */
-    public static ApiKey issue(UUID id, ApiKeyEnvironment environment, String key, Instant createdAt) {
-        Objects.requireNonNull(environment, "environment");
+    public static ApiKey issue(UUID id, ApiKeyGrant grant, String key, Instant createdAt) {
+        Objects.requireNonNull(grant, "grant");
         Objects.requireNonNull(key, "key");
+        ApiKeyEnvironment environment = grant.environment();
         if (!key.startsWith(environment.keyStart())
                 || !RANDOM_PART.matcher(key.substring(environment.keyStart().length())).matches()) {
             throw new IllegalArgumentException("key must be a whole " + environment + " key");
         }
         String keyPrefix = key.substring(0, environment.keyStart().length() + SHOWN_LENGTH);
-        return new ApiKey(id, environment, hashOf(key), keyPrefix, createdAt, new ApiKeyState.Active());
+        return new ApiKey(id, grant, hashOf(key), keyPrefix, createdAt, new ApiKeyState.Active());
     }
 
     /**
@@ -85,7 +87,7 @@ public class ApiKey {
     public ApiKey revoke(Instant revokedAt) {
         return switch (state) {
             case ApiKeyState.Active active ->
-                new ApiKey(id, environment, keyHash, keyPrefix, createdAt, new ApiKeyState.Revoked(revokedAt));
+                new ApiKey(id, grant, keyHash, keyPrefix, createdAt, new ApiKeyState.Revoked(revokedAt));
             case ApiKeyState.Revoked revoked -> this;
         };
     }

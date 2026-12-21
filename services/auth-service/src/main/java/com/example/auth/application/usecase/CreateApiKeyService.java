@@ -25,8 +25,8 @@ public class CreateApiKeyService implements CreateApiKeyUseCase {
 
     @Override
     public CreateApiKeyResult create(CreateApiKeyCommand command) {
-        String key = command.environment().keyStart() + secretGenerator.nextSecret();
-        ApiKey apiKey = ApiKey.issue(idGenerator.nextId(), command.environment(), key, clock.instant());
+        String key = command.grant().environment().keyStart() + secretGenerator.nextSecret();
+        ApiKey apiKey = ApiKey.issue(idGenerator.nextId(), command.grant(), key, clock.instant());
         apiKeys.save(apiKey);
         return CreateApiKeyResult.of(apiKey, key);
     }
