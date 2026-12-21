@@ -102,7 +102,7 @@ export interface paths {
          *
          *     The service ends every stream after at most 5 minutes, and the gateway checks the token only when a stream opens. A client opens the next stream with a valid token after a random wait of a few seconds, so that clients do not all return at once, and its first event again holds every section.
          *
-         *     The seats left are for display only: a student gets a seat only through `reserveSeat`.
+         *     The seats left are for display only: a student gets a seat only through `submitSections`, or through the deprecated `reserveSeat`.
          */
         readonly get: operations["streamSeatCounts"];
         readonly put?: never;

@@ -245,7 +245,8 @@ paths:
         do not all return at once, and its first event again holds every section.
 
 
-        The seats left are for display only: a student gets a seat only through `reserveSeat`.
+        The seats left are for display only: a student gets a seat only through `submitSections`, or through the
+        deprecated `reserveSeat`.
       security:
         - studentToken: []
       parameters:

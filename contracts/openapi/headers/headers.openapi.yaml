@@ -20,6 +20,7 @@ components:
         once (ADR-0015). The gateway forwards this header untouched, and `auth-service` checks it (ADR-0012). A school's
         server never sends
         the key in `Authorization`, because the gateway reads every `Bearer` value there as a token and answers `401`.
+
     admissionTicket:
       type: apiKey
       in: header
