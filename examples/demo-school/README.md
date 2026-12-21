@@ -28,9 +28,10 @@ The server answers the pages of the school only, never Slot Gate. Every error bo
 | `HOST` | `127.0.0.1` | Where the server listens |
 | `PORT` | `3001` | The port of the server |
 | `COOKIE_SECURE` | `false` | `true` marks the session cookie `Secure`, for HTTPS |
-| `DEV_TICKETS_FILE` | `dev-tickets.json` | The file of student tickets that the server reads until Slot Gate issues them |
+| `SLOTGATE_URL` | `http://localhost:8080` | The gateway that the server asks for student tickets |
+| `SLOTGATE_API_KEY` | None | The API key of the school at Slot Gate, a secret that only the server holds |
 
-The variables are listed in `web/.env.example` and `server/.env.example`. The server stops at start-up when one is invalid.
+The variables are listed in `web/.env.example` and `server/.env.example`. The server stops at start-up when one is missing or invalid.
 
 ## Run
 
@@ -43,7 +44,7 @@ Requirements: Node 24.15 or later and pnpm 11, with the gateway, `auth-service` 
    pnpm --filter @slotgate/sdk run build
    ```
 
-2. Write `server/dev-tickets.json`, which git ignores: an object from the student ID of each seeded account to a student ticket that the gateway accepts. Each one is signed with the local key of `auth-service` and has that student ID as `sub`.
+2. Create an API key as the [auth README](../../services/auth-service/README.md#api-keys) shows, and write it into `server/.env`, which git ignores, as `SLOTGATE_API_KEY=<key>`.
 
 3. Start the server on `http://localhost:3001`:
 
@@ -81,7 +82,7 @@ Server tests call the routes with `inject`, without opening a port.
 | `web/src/app/ticket.ts` | The `getTicket` of the SDK, which keeps the student ticket in the query cache until 30 seconds before it expires |
 | `web/src/app/credit.ts` | The source credit that the footer of every page shows in Vietnamese |
 | `server/src/app.ts` | The routes, the session cookie and the error bodies |
-| `server/src/tickets.ts` | `issueTicket`, whose inside reads the file of student tickets until Slot Gate issues them for the API key of the school |
+| `server/src/tickets.ts` | `issueTicket`, which asks Slot Gate for a student ticket with the API key of the school |
 | `server/src/accounts.ts` | The seeded accounts, with scrypt hashes of their passwords only |
 
 The seeded accounts are fictional students:

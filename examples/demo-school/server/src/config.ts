@@ -4,14 +4,16 @@ export interface ServerConfig {
   readonly port: number;
   /** Marks the session cookie `Secure`, so that a browser sends it over HTTPS only. */
   readonly secureCookie: boolean;
-  /** The temporary ticket file of `createDevTicketIssuer`. */
-  readonly devTicketsFile: string;
+  /** The Slot Gate gateway, which issues the student tickets. */
+  readonly slotGateUrl: string;
+  /** The API key of the school at Slot Gate, a secret. */
+  readonly slotGateApiKey: string;
 }
 
 /**
- * Reads the configuration, with the defaults of `.env.example` for a local run.
+ * Reads the configuration, with the defaults of `.env.example` for a local run. Only the API key has no default.
  *
- * @throws {Error} Listing every variable that is set to an invalid value, so that the server does not start.
+ * @throws {Error} Listing every variable that is missing or invalid, so that the server does not start.
  */
 export function readConfig(env: Readonly<Record<string, string | undefined>>): ServerConfig {
   const problems: string[] = [];
@@ -23,12 +25,22 @@ export function readConfig(env: Readonly<Record<string, string | undefined>>): S
   if (secure !== 'true' && secure !== 'false') {
     problems.push(`COOKIE_SECURE must be true or false, not ${secure}`);
   }
-  const devTicketsFile = env.DEV_TICKETS_FILE ?? 'dev-tickets.json';
-  if (devTicketsFile.trim() === '') {
-    problems.push('DEV_TICKETS_FILE must name a file');
+  const slotGateUrl = env.SLOTGATE_URL ?? 'http://localhost:8080';
+  if (!keepsTheKeyPrivate(URL.parse(slotGateUrl))) {
+    problems.push(`SLOTGATE_URL must be an https address, or an http one on localhost, not ${slotGateUrl}`);
+  }
+  const slotGateApiKey = env.SLOTGATE_API_KEY ?? '';
+  if (!/^sg_(sandbox|live)_/.test(slotGateApiKey)) {
+    // The value stays out of the message, which the log keeps.
+    problems.push('SLOTGATE_API_KEY must be an API key of Slot Gate');
   }
   if (problems.length > 0) {
     throw new Error(`The demo school server cannot start: ${problems.join('; ')}`);
   }
-  return { host: env.HOST ?? '127.0.0.1', port, secureCookie: secure === 'true', devTicketsFile };
+  return { host: env.HOST ?? '127.0.0.1', port, secureCookie: secure === 'true', slotGateUrl, slotGateApiKey };
+}
+
+/** Every request for a ticket carries the API key, so only one that stays on this machine may go unencrypted. */
+function keepsTheKeyPrivate(url: URL | null): boolean {
+  return url?.protocol === 'https:' || (url?.protocol === 'http:' && url.hostname === 'localhost');
 }
