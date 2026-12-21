@@ -217,6 +217,71 @@ paths:
         "504":
           $ref: "#/components/responses/GatewayTimeout"
 
+  /api/v1/seat-inventory/seat-counts:
+    get:
+      operationId: streamSeatCounts
+      summary: Stream the seats left in the sections of the caller's tenant as they change
+      description: >
+        Covers the sections that `listSections` lists without `termId`. The answer is a stream of server-sent events
+        that stays open. The first `seat-counts` event holds every section and usually comes within a second; each
+        later one holds only the sections that opened, or whose seats left changed, since the event before it on this
+        stream. An event gives the seats left, never a difference, and changes that follow each other quickly may
+        arrive as one event. A client ignores an event with another name, a field it does not know, and a section it
+        does not show.
+
+
+        While it has no event to send, the service sends a comment line at least every 15 seconds. That includes the
+        time it cannot read its database: a stream then still opens or stays open, and its next event comes with the
+        first read that succeeds.
+
+
+        The service ends every stream after at most 5 minutes, and the gateway checks the token only when a stream
+        opens. A client opens the next stream with a valid token after a random wait of a few seconds, so that clients
+        do not all return at once, and its first event again holds every section.
+
+
+        The seats left are for display only: a student gets a seat only through `reserveSeat`.
+      security:
+        - studentToken: []
+      parameters:
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+      responses:
+        "200":
+          description: Stream open; the JSON after each `data:` is a `SeatCountsEvent`, on one line
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: Server-sent events in UTF-8, each ended by an empty line
+              example: |+
+                event: seat-counts
+                data: {"sections":[{"sectionId":"6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13","seatsLeft":42}]}
+
+                : keep-alive
+
+                event: seat-counts
+                data: {"sections":[{"sectionId":"6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13","seatsLeft":41}]}
+
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          description: >
+            This service has as many streams open as it allows (`SEAT_STREAM_LIMIT_REACHED`), or the gateway knows no
+            instance of it (`GATEWAY_503`). At the limit, a client does not try again by itself: it keeps the list of
+            `listSections`, and `reserveSeat` works as before.
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
   /api/v1/seat-inventory/me/holds:
     get:
       operationId: listStudentHolds
@@ -434,6 +499,40 @@ components:
               title: "Introduction to Programming"
               capacity: 60
               seatsLeft: 42
+
+    SeatCountsEvent:
+      type: object
+      description: The JSON of one `seat-counts` event of `streamSeatCounts`
+      required:
+        - sections
+      properties:
+        sections:
+          type: array
+          description: >
+            Every section in the first event of a stream, then the sections that opened or changed, in no order
+          items:
+            $ref: "#/components/schemas/SeatCount"
+          example:
+            - sectionId: "6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13"
+              seatsLeft: 41
+
+    SeatCount:
+      type: object
+      required:
+        - sectionId
+        - seatsLeft
+      properties:
+        sectionId:
+          type: string
+          format: uuid
+          description: The ID of the section
+          example: "6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13"
+        seatsLeft:
+          type: integer
+          format: int32
+          minimum: 0
+          description: The seats left, counted as in `SectionResponse`
+          example: 41
 
     SeatHoldResponse:
       type: object

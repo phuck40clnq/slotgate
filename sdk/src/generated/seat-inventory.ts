@@ -85,6 +85,32 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/seat-inventory/seat-counts": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Stream the seats left in the sections of the caller's tenant as they change
+         * @description Covers the sections that `listSections` lists without `termId`. The answer is a stream of server-sent events that stays open. The first `seat-counts` event holds every section and usually comes within a second; each later one holds only the sections that opened, or whose seats left changed, since the event before it on this stream. An event gives the seats left, never a difference, and changes that follow each other quickly may arrive as one event. A client ignores an event with another name, a field it does not know, and a section it does not show.
+         *
+         *     While it has no event to send, the service sends a comment line at least every 15 seconds. That includes the time it cannot read its database: a stream then still opens or stays open, and its next event comes with the first read that succeeds.
+         *
+         *     The service ends every stream after at most 5 minutes, and the gateway checks the token only when a stream opens. A client opens the next stream with a valid token after a random wait of a few seconds, so that clients do not all return at once, and its first event again holds every section.
+         *
+         *     The seats left are for display only: a student gets a seat only through `reserveSeat`.
+         */
+        readonly get: operations["streamSeatCounts"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/seat-inventory/me/holds": {
         readonly parameters: {
             readonly query?: never;
@@ -171,6 +197,33 @@ export interface components {
              *     ]
              */
             readonly sections: readonly components["schemas"]["SectionResponse"][];
+        };
+        /** @description The JSON of one `seat-counts` event of `streamSeatCounts` */
+        readonly SeatCountsEvent: {
+            /**
+             * @description Every section in the first event of a stream, then the sections that opened or changed, in no order
+             * @example [
+             *       {
+             *         "sectionId": "6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13",
+             *         "seatsLeft": 41
+             *       }
+             *     ]
+             */
+            readonly sections: readonly components["schemas"]["SeatCount"][];
+        };
+        readonly SeatCount: {
+            /**
+             * Format: uuid
+             * @description The ID of the section
+             * @example 6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13
+             */
+            readonly sectionId: string;
+            /**
+             * Format: int32
+             * @description The seats left, counted as in `SectionResponse`
+             * @example 41
+             */
+            readonly seatsLeft: number;
         };
         readonly SeatHoldResponse: {
             /**
@@ -631,6 +684,55 @@ export interface operations {
             readonly 500: components["responses"]["InternalError"];
             readonly 502: components["responses"]["BadGateway"];
             readonly 503: components["responses"]["ServiceUnavailable"];
+            readonly 504: components["responses"]["GatewayTimeout"];
+        };
+    };
+    readonly streamSeatCounts: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /**
+                 * @description The ID of the caller's tenant, which the gateway sets to the `tenant` claim of the verified token, replacing any value the client sent, as it does for `X-Internal-User-Id` (API-16). A service sets the tenant of each transaction from this header, so a request reaches only that tenant's data (CORE-11, CORE-12, ADR-0015).
+                 * @example 4b8e2f1c-6a3d-4c7e-9f0b-1d2a3c4e5f60
+                 */
+                readonly "X-Internal-Tenant-Id": components["parameters"]["InternalTenantId"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Stream open; the JSON after each `data:` is a `SeatCountsEvent`, on one line */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example event: seat-counts
+                     *     data: {"sections":[{"sectionId":"6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13","seatsLeft":42}]}
+                     *
+                     *     : keep-alive
+                     *
+                     *     event: seat-counts
+                     *     data: {"sections":[{"sectionId":"6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13","seatsLeft":41}]}
+                     */
+                    readonly "text/event-stream": string;
+                };
+            };
+            readonly 400: components["responses"]["InvalidRequest"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 500: components["responses"]["InternalError"];
+            readonly 502: components["responses"]["BadGateway"];
+            /** @description This service has as many streams open as it allows (`SEAT_STREAM_LIMIT_REACHED`), or the gateway knows no instance of it (`GATEWAY_503`). At the limit, a client does not try again by itself: it keeps the list of `listSections`, and `reserveSeat` works as before. */
+            readonly 503: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             readonly 504: components["responses"]["GatewayTimeout"];
         };
     };
