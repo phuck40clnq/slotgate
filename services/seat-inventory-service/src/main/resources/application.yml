@@ -1,6 +1,8 @@
 spring:
   application:
     name: ${SERVICE_NAME:seat-inventory-service}
+  # One thread for the hold sweep and one for the seat count reads, so a long sweep never delays the numbers on a page
+  task.scheduling.pool.size: 2
 
 server:
   port: ${PORT:8084}
@@ -9,6 +11,12 @@ seat-hold:
   ttl: ${SEAT_HOLD_TTL:PT5M}
   sweep-interval: ${SEAT_HOLD_SWEEP_INTERVAL:PT5S}
   sweep-enabled: ${SEAT_HOLD_SWEEP_ENABLED:true}
+
+seat-stream:
+  limit: ${SEAT_STREAM_LIMIT:1000}
+  read-interval: ${SEAT_STREAM_READ_INTERVAL:PT1S}
+  keep-alive-interval: ${SEAT_STREAM_KEEP_ALIVE_INTERVAL:PT10S}
+  max-duration: ${SEAT_STREAM_MAX_DURATION:PT5M}
 
 management:
   endpoints:
