@@ -77,6 +77,6 @@ Worse:
 - Students are not informed equally. One above the limit has the same right to a seat, but the numbers stand still until the page reads the list again. That student learns later that a section is full, and the 2 s target does not hold.
 - A student who sees live numbers can lose them: a stream ends after 5 minutes, and the next one may find the limit reached.
 - At the opening peak of 20,000 students, one instance informs 1,000 of them. Raising the limit needs a measurement first.
-- Every stream holds a connection in the gateway and in the service, also when nothing changes.
+- Every stream holds a connection in the gateway, the service and the browser. Over HTTP/1.1 a browser opens [only 6 per address](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events) for all tabs, so hidden pages close theirs.
 - A page that vanishes keeps its place under the limit until a write to it fails.
 - A number may be a second old, so a section that shows a seat can still answer `SECTION_FULL`.
