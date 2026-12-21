@@ -2,8 +2,6 @@ package com.example.auth.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.util.Map;
-
 import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -23,6 +21,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import com.example.auth.common.error.ErrorResponse;
 import com.example.auth.support.PostgresIntegrationTest;
 
+// The test profile stands for any profile but local, so registration and sign-in by password are closed here.
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @RequiredArgsConstructor
 class SecurityConfigIT extends PostgresIntegrationTest {
@@ -42,17 +41,10 @@ class SecurityConfigIT extends PostgresIntegrationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/api/v1/auth/register", "/api/v1/auth/login"})
-    void letsSignInRequestsReachTheController(String path) {
-        // The controller rejects the empty body, which the security chain would have denied first.
-        ResponseEntity<String> response = rest.postForEntity(path, Map.of(), String.class);
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
-    }
-
-    @ParameterizedTest
     @CsvSource({
         "GET,  /actuator/metrics",
+        "POST, /api/v1/auth/register",
+        "POST, /api/v1/auth/login",
         "GET,  /api/v1/auth/login",
         "POST, /api/v1/auth/login/",
         "POST, /api/v1/auth/unknown",
