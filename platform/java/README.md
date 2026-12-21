@@ -19,7 +19,7 @@ mvn -f platform/java/java-parent/pom.xml install
 
 | Module | Holds |
 |---|---|
-| `java-bom` | The versions of Spring Boot, Spring Cloud, Spring Kafka, Avro, the Kafka Avro serializer, the PostgreSQL driver, Micrometer Tracing, ArchUnit, embedded PostgreSQL and the Logstash encoder |
+| `java-bom` | The versions of Spring Boot, Spring Cloud, Avro, the Kafka Avro serializer, Micrometer Tracing, ArchUnit, embedded PostgreSQL and the Logstash encoder |
 | `java-parent` | Java 21 and the inherited plugins: compiler, enforcer, Surefire for `*Test`, Failsafe for `*IT`, JaCoCo for TEST-28, Avro code generation, Spring Boot packaging |
 
 `java-parent` inherits `java-bom`, and each Java service inherits `java-parent`. A new dependency is added to `java-bom` with the reason CODE-36 asks for.
