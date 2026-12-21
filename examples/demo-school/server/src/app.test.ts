@@ -162,7 +162,7 @@ describe('POST /api/tickets', () => {
 
   it('says that no ticket can be issued now, without the reason', async () => {
     const issueTicket: IssueTicket = async () => {
-      throw new TicketUnavailableError('dev-tickets.json cannot be read');
+      throw new TicketUnavailableError('Slot Gate cannot be reached');
     };
     const { app } = await serverWith({ issueTicket });
     await signIn(app);

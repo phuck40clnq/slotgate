@@ -4,7 +4,10 @@ import { buildApp } from './app.ts';
 import { seededCatalog } from './catalog.ts';
 import { readConfig } from './config.ts';
 import { createSessionStore } from './sessions.ts';
-import { createDevTicketIssuer } from './tickets.ts';
+import { createTicketIssuer } from './tickets.ts';
+
+// A student waits for the ticket, so Slot Gate gets this long to answer before the page offers to try again.
+const ticketTimeoutMs = 10_000;
 
 const config = readConfig(process.env);
 const app = await buildApp({
@@ -12,7 +15,11 @@ const app = await buildApp({
   catalog: seededCatalog,
   // 32 random bytes make a session ID that nobody can guess, so the cookie needs no signature.
   sessions: createSessionStore({ now: Date.now, newId: () => randomBytes(32).toString('base64url') }),
-  issueTicket: createDevTicketIssuer(config.devTicketsFile, Date.now),
+  issueTicket: createTicketIssuer({
+    slotGateUrl: config.slotGateUrl,
+    apiKey: config.slotGateApiKey,
+    timeoutMs: ticketTimeoutMs,
+  }),
   secureCookie: config.secureCookie,
   logger: true,
 });

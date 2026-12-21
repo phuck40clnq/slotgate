@@ -1,5 +1,3 @@
-import { readFile } from 'node:fs/promises';
-
 /** A ticket that the SDK passes to Slot Gate for one student, and the time it expires (TS-12). */
 export interface Ticket {
   readonly ticket: string;
@@ -14,52 +12,46 @@ export class TicketUnavailableError extends Error {
   override name = 'TicketUnavailableError';
 }
 
+/** Where the school asks for tickets, and the API key that proves which school asks. */
+export interface TicketIssuerConfig {
+  readonly slotGateUrl: string;
+  readonly apiKey: string;
+  readonly timeoutMs: number;
+}
+
 /**
- * Temporary until Slot Gate issues tickets for the API key of the school: reads tickets made beforehand from a JSON
- * file that maps each student ID to a ticket. The file is read on every call, so new tickets need no restart.
+ * Asks Slot Gate for a ticket with the API key of the school (ADR-0012). The key stays on this server: no error names
+ * it, and a redirect fails, because following one would send the key to another address.
  */
-export function createDevTicketIssuer(file: string, now: () => number): IssueTicket {
+export function createTicketIssuer({ slotGateUrl, apiKey, timeoutMs }: TicketIssuerConfig): IssueTicket {
+  const url = new URL('/api/auth/student-tickets', slotGateUrl);
   return async (studentId) => {
-    const tickets = await readTickets(file);
-    const ticket = tickets[studentId];
-    if (typeof ticket !== 'string') {
-      throw new TicketUnavailableError(`${file} holds no ticket for the student ${studentId}`);
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Api-Key': apiKey },
+      body: JSON.stringify({ studentId }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(timeoutMs),
+    }).catch((error: unknown) => {
+      throw new TicketUnavailableError('Slot Gate cannot be reached', { cause: error });
+    });
+    const body: unknown = await response.json().catch(() => undefined);
+    if (!response.ok) {
+      throw new TicketUnavailableError(`Slot Gate answered ${response.status} ${codeOf(body)}`);
     }
-    const expiresAtMs = expiryOf(ticket);
-    if (expiresAtMs <= now()) {
-      throw new TicketUnavailableError(`The ticket of the student ${studentId} in ${file} has expired`);
+    if (!isTicket(body)) {
+      throw new TicketUnavailableError('Slot Gate answered without a ticket');
     }
-    return { ticket, expiresAt: new Date(expiresAtMs).toISOString() };
+    return { ticket: body.ticket, expiresAt: body.expiresAt };
   };
 }
 
-async function readTickets(file: string): Promise<Readonly<Record<string, unknown>>> {
-  const text = await readFile(file, 'utf8').catch((error: unknown) => {
-    throw new TicketUnavailableError(`${file} cannot be read`, { cause: error });
-  });
-  const tickets = parseJson(text, `${file} is not JSON`);
-  if (typeof tickets !== 'object' || tickets === null || Array.isArray(tickets)) {
-    throw new TicketUnavailableError(`${file} is not an object from student IDs to tickets`);
-  }
-  return tickets as Readonly<Record<string, unknown>>;
+function isTicket(body: unknown): body is Ticket {
+  const { ticket, expiresAt } = (body ?? {}) as Partial<Record<keyof Ticket, unknown>>;
+  return typeof ticket === 'string' && typeof expiresAt === 'string';
 }
 
-// Reads `exp` without checking the signature: the server only learns when to stop handing the ticket out, and the
-// gateway checks the ticket itself.
-function expiryOf(ticket: string): number {
-  const payload = ticket.split('.')[1];
-  const claims = parseJson(Buffer.from(payload ?? '', 'base64url').toString('utf8'), 'A dev ticket is not a JWT');
-  const exp = typeof claims === 'object' && claims !== null ? (claims as { readonly exp?: unknown }).exp : undefined;
-  if (typeof exp !== 'number') {
-    throw new TicketUnavailableError('A dev ticket has no numeric exp claim');
-  }
-  return exp * 1000;
-}
-
-function parseJson(text: string, failure: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    throw new TicketUnavailableError(failure, { cause: error });
-  }
+function codeOf(body: unknown): string {
+  const code = typeof body === 'object' && body !== null ? (body as { readonly code?: unknown }).code : undefined;
+  return typeof code === 'string' ? code : 'without an error code';
 }
