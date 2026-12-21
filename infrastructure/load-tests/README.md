@@ -42,7 +42,7 @@ k6 run -e RUN_ID=c1 -e SEATS=10 -e STUDENTS_FILE="$PWD/students.json" infrastruc
 psql -d slotgate_seat_inventory -c "SELECT s.capacity, s.reserved_seats, count(h.id) AS holds, count(DISTINCT h.student_id) AS students FROM section s LEFT JOIN seat_hold h ON h.section_id = s.id WHERE s.code = 'load-c1-contended' GROUP BY s.id"
 ```
 
-k6 exits with a code other than `0` unless `seats_held` equals `SEATS` and `refused_as_full` equals the number of the other students. In the database, `holds` and `students` must both equal `capacity`. `reserved_seats` equals it too, until the holds expire after `SEAT_HOLD_TTL`.
+k6 exits with a code other than `0` unless `seats_held` equals `SEATS`, `refused_as_full` equals the number of the other students, and every check passes. A failed warm-up hold fails a check too, so read the two counters before concluding that the section was oversold. In the database, `holds` and `students` must both equal `capacity`. `reserved_seats` equals it too, until the holds expire after `SEAT_HOLD_TTL`.
 
 ## Details
 
