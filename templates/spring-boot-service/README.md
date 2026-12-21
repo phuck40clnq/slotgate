@@ -28,6 +28,7 @@ The template holds:
 - `logback-spring.xml` with the log fields of SVC-06
 - `health` and `metrics` as the only exposed management endpoints
 - The Maven wrapper, so a service builds without a local Maven
+- A `Dockerfile` that builds from the repository root, since the image needs `platform/java`, and runs the service as a non-root user (SVC-16)
 
 When copying it, as the [guide](../../docs/guides/add-a-service.md) shows, replace every sample value, then remove the dependencies the service does not use:
 
@@ -38,5 +39,6 @@ When copying it, as the [guide](../../docs/guides/add-a-service.md) shows, repla
 | Base package | `com.example.sample` | `com.example.<name>` |
 | Application class | `SampleServiceApplication` | `<Name>ServiceApplication` |
 | `SERVICE_NAME` default in `application.yml` and value in `.env.example` | `sample-service` | `<name>-service` |
-| `PORT` default in `application.yml` and value in `.env.example` | `8999` | The next free port |
+| `PORT` default in `application.yml`, value in `.env.example` and `EXPOSE` in `Dockerfile` | `8999` | The next free port |
+| Paths and name in `Dockerfile` | `templates/spring-boot-service`, `sample-service` | `services/<name>-service` |
 | This README | The template description | The README of the service, following DOC-59 |
