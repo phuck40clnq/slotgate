@@ -12,7 +12,7 @@ spring:
       seat-inventory-service:
         - uri: ${SEAT_INVENTORY_SERVICE_URL}
 
-    gateway:
+    gateway.server.webflux:
       routes:
         - id: auth-service
           uri: lb://auth-service
