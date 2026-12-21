@@ -4,6 +4,8 @@
 
 Course registration that never gives out more seats than a section has, even when hundreds of students press at the same moment. For anyone who evaluates, builds or runs it.
 
+[Open the live demo](https://slotgate-demo.pages.dev). The sign-in page lists the test accounts. The first visit can take a few minutes while the free servers wake up.
+
 ![Two students on the section list of the demo school, both seeing section SIM402 1 as full](docs/images/live-seats.png)
 
 The student on the right takes the last seat. The page on the left shows it about a second later, without a click.
@@ -82,8 +84,6 @@ All data is simulated, based on public regulations; none is real personal data.
 | [`infrastructure/kafka/`](infrastructure/kafka/README.md) | 9092, 8081, 2181 | Kafka, Schema Registry and ZooKeeper |
 | [`infrastructure/load-tests/`](infrastructure/load-tests/README.md) | | Load tests with k6 |
 
-A new service takes the next free port and is added to this table.
-
 ## Getting started
 
 Requirements: Java 21, Maven 3.9 or later, and PostgreSQL 14 or later on `localhost:5432`. Node 24.15 or later and pnpm 11 build the TypeScript packages, and Docker with Compose is needed only to run Kafka.
@@ -133,8 +133,9 @@ Requirements: Java 21, Maven 3.9 or later, and PostgreSQL 14 or later on `localh
 
 ## Documentation
 
+- [Product](docs/core/product.md) and [core rules](docs/core/rules.md): what Slot Gate is, and what no change may break
 - [Contributing](CONTRIBUTING.md): issues, branches, commits and pull requests
-- [Standards](docs/standards/): coding, testing, services, APIs, events, Java and TypeScript
+- [Standards](docs/standards/): coding, testing, services, APIs, events, Java, TypeScript and [documentation](docs/README.md)
 - [Guides](docs/guides/): adding a service
 - [Architecture decision records](docs/adr/README.md)
 - [Incidents](docs/incidents/README.md)
