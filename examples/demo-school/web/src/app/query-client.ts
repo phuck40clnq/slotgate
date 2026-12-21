@@ -9,7 +9,8 @@ export function shouldRetry(failureCount: number, error: unknown): boolean {
   return failureCount < maxRetries && isTransient(error);
 }
 
-function isTransient(error: unknown): boolean {
+/** Whether Slot Gate may answer the same call later: the network or a service failed, not the call itself. */
+export function isTransient(error: unknown): boolean {
   if (error instanceof SlotGateTransportError) {
     return error.code === 'SDK_NETWORK_FAILURE';
   }

@@ -13,6 +13,7 @@ import { shouldRetry } from '../../app/query-client.ts';
 import { sectionsKey, studentHoldsKey } from '../../app/query-keys.ts';
 import { describeHoldBlock, holdBlocks } from '../../app/registration-rules.ts';
 import type { CatalogSection } from '../../app/school-server.ts';
+import { useSeatCounts, withSeatCounts } from '../../app/seat-counts.ts';
 import { useSlotGate } from '../../app/slot-gate.tsx';
 import { useStudentHolds } from '../../app/student-holds.ts';
 import { SelectedHolds } from './selected-holds.tsx';
@@ -24,6 +25,7 @@ export function SectionListPage() {
     queryKey: sectionsKey,
     queryFn: ({ signal }) => client.listSections({ signal }),
   });
+  const seatCounts = useSeatCounts();
   const holding = useHoldSeat();
   // The seats come from Slot Gate and the rest of each row from the school, so the list does not wait for the catalog.
   const catalog = useCatalog();
@@ -64,7 +66,7 @@ export function SectionListPage() {
           case 'success':
             return (
               <SectionTable
-                sections={sections.data.sections}
+                sections={withSeatCounts(sections.data.sections, seatCounts)}
                 catalog={catalog.data}
                 chosen={holds.data?.holds ?? []}
                 holdingSectionId={holding.isPending ? holding.variables.sectionId : undefined}

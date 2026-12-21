@@ -1,4 +1,12 @@
-import type { ErrorResponse, SeatHold, Section, SectionList, StudentHold, StudentHoldList } from '@slotgate/sdk';
+import type {
+  ErrorResponse,
+  SeatCountsEvent,
+  SeatHold,
+  Section,
+  SectionList,
+  StudentHold,
+  StudentHoldList,
+} from '@slotgate/sdk';
 import type { Catalog, CatalogSection } from '../app/school-server.ts';
 
 /** The same hold as `aHold`, as the list of the student's current holds gives it. */
@@ -42,6 +50,11 @@ export function aSection(overrides: Partial<Section> = {}): Section {
     seatsLeft: 42,
     ...overrides,
   };
+}
+
+/** An event of the stream with the seats left in the section of `aSection`, or in another one. */
+export function aSeatCountsEvent(seatsLeft: number, sectionId = aSection().sectionId): SeatCountsEvent {
+  return { sections: [{ sectionId, seatsLeft }] };
 }
 
 export function sectionList(...sections: Section[]): SectionList {

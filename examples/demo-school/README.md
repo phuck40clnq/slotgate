@@ -66,7 +66,7 @@ pnpm --filter demo-school-web run test
 pnpm --filter demo-school-server run test
 ```
 
-Page tests render in `jsdom` with Testing Library and replace the SDK with a hand-written fake. Server tests call the routes with `inject`, without opening a port.
+Server tests call the routes with `inject`, without opening a port.
 
 ## Details
 
@@ -75,6 +75,7 @@ Page tests render in `jsdom` with Testing Library and replace the SDK with a han
 | `web/src/pages/sections/` | The list of sections at `/` with the school's data, where a student holds seats; only the pages check the school's rules |
 | `web/src/pages/sections/selected-holds.tsx` | The chosen sections below the list, with their credits: held seats count down by the clock of Slot Gate, soonest first, and one button confirms them all |
 | `web/src/pages/registrations/` | The registration result at `/registrations`: the signed-in student, the date, and the registered sections with the school's data and totals |
+| `web/src/app/seat-counts.ts` | The seats left that Slot Gate streams while the tab is shown |
 | `web/src/app/sign-in.tsx` | The sign-in form and the session of the student, read from the server of the demo school |
 | `web/src/app/ticket.ts` | The `getTicket` of the SDK, which keeps the student ticket in the query cache until 30 seconds before it expires |
 | `web/src/app/credit.ts` | The source credit that the footer of every page shows in Vietnamese |
