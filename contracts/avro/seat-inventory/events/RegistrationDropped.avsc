@@ -1,0 +1,46 @@
+{
+  "type": "record",
+  "name": "RegistrationDropped",
+  "namespace": "com.example.seatinventory.events",
+  "doc": "A student dropped a registration. Published on seat-inventory-registration-events, keyed by studentId.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": "string",
+      "doc": "The UUID of this event, by which a consumer applies it once"
+    },
+    {
+      "name": "occurredAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "When the registration was dropped, in UTC; in a swap, SubmissionDecided comes first on the topic"
+    },
+    {
+      "name": "tenantId",
+      "type": "string",
+      "doc": "The UUID of the tenant that runs the round"
+    },
+    {
+      "name": "roundId",
+      "type": "string",
+      "doc": "The UUID of the round the student dropped in"
+    },
+    {
+      "name": "studentId",
+      "type": "string",
+      "doc": "The UUID of the student who dropped it, the sub of the student ticket"
+    },
+    {
+      "name": "configurationVersionId",
+      "type": "string",
+      "doc": "The UUID of the round's configuration version that allowed the drop"
+    },
+    {
+      "name": "sectionId",
+      "type": "string",
+      "doc": "The UUID of the section; a whole set dropped publishes one event per section"
+    }
+  ]
+}

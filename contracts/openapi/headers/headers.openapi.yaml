@@ -21,6 +21,17 @@ components:
         server never sends
         the key in `Authorization`, because the gateway reads every `Bearer` value there as a token and answers `401`.
 
+    admissionTicket:
+      type: apiKey
+      in: header
+      name: X-Admission-Ticket
+      description: >
+        The admission ticket of a student: a JWT that `waiting-room-service` signs when it admits the student to a
+        round, and that expires with the admission (ADR-0017). Its `sub` is the student ID, and it names the tenant and
+        the round. The gateway checks its signature against the waiting room's JWKS, its expiry, and its `sub` and
+        tenant against the student ticket, and otherwise answers `403` (`ADMISSION_REQUIRED`). It passes the round in
+        `X-Internal-Admission-Round-Id`, and the service answers the same error to a ticket of another round.
+
     gateway:
       type: apiKey
       in: header
@@ -70,3 +81,16 @@ components:
         type: string
         format: uuid
       example: "4b8e2f1c-6a3d-4c7e-9f0b-1d2a3c4e5f60"
+
+    InternalAdmissionRoundId:
+      name: X-Internal-Admission-Round-Id
+      in: header
+      required: true
+      description: >
+        The ID of the round that the admission ticket names, which the gateway sets once it has verified the ticket,
+        replacing any value the client sent, as it does for `X-Internal-User-Id` (API-16). A service compares it with
+        the round of the request, so a ticket admits the student to its own round only (CORE-12, ADR-0017).
+      schema:
+        type: string
+        format: uuid
+      example: "3c9d7e21-5b4f-4a8e-9f60-1d2e3f4a5b6c"

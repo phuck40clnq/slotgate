@@ -1,0 +1,70 @@
+{
+  "type": "record",
+  "name": "SubmissionDecided",
+  "namespace": "com.example.seatinventory.events",
+  "doc": "A submission was decided. Published on seat-inventory-registration-events, keyed by the student ID.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": "string",
+      "doc": "The UUID of this event, by which a consumer applies it once"
+    },
+    {
+      "name": "occurredAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "When the submission was decided, in UTC"
+    },
+    {
+      "name": "tenantId",
+      "type": "string",
+      "doc": "The UUID of the tenant that runs the round"
+    },
+    {
+      "name": "roundId",
+      "type": "string",
+      "doc": "The UUID of the round the student submitted in"
+    },
+    {
+      "name": "studentId",
+      "type": "string",
+      "doc": "The UUID of the student who submitted, the sub of the student ticket"
+    },
+    {
+      "name": "configurationVersionId",
+      "type": "string",
+      "doc": "The UUID of the round's configuration version that decided the submission"
+    },
+    {
+      "name": "studentListVersionId",
+      "type": "string",
+      "doc": "The UUID of the version of the round's student list that decided the submission"
+    },
+    {
+      "name": "sections",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "DecidedSection",
+          "doc": "The outcome of a section sent or added; one registered by an earlier submission is REGISTERED",
+          "fields": [
+            {
+              "name": "sectionId",
+              "type": "string",
+              "doc": "The UUID of the section"
+            },
+            {
+              "name": "outcome",
+              "type": "string",
+              "doc": "REGISTERED, or an error code such as SECTION_FULL; any value but REGISTERED means not registered"
+            }
+          ]
+        }
+      },
+      "doc": "One outcome per section: those sent, in request order, then those added, in ascending section ID"
+    }
+  ]
+}

@@ -56,7 +56,8 @@ export interface paths {
         readonly put?: never;
         /**
          * Hold one seat in a section for the calling student
-         * @description Holds never exceed the capacity of the section, including under concurrent requests. A student has at most one held or confirmed seat per section: repeating the request, also concurrently or as a retry after a lost response, returns the hold the student already has. A new hold expires at `expiresAt` unless the student confirms it before; once it has expired, the student can hold again.
+         * @deprecated
+         * @description Deprecated: `submitSections` replaces holds (ADR-0016), and this operation goes with the code that holds seats. Holds never exceed the capacity of the section, including under concurrent requests. A student has at most one held or confirmed seat per section: repeating the request, also concurrently or as a retry after a lost response, returns the hold the student already has. A new hold expires at `expiresAt` unless the student confirms it before; once it has expired, the student can hold again.
          */
         readonly post: operations["reserveSeat"];
         readonly delete?: never;
@@ -76,7 +77,8 @@ export interface paths {
         readonly put?: never;
         /**
          * Confirm a seat hold of the calling student before it expires
-         * @description A confirmed hold keeps its seat and no longer expires. Repeating the request, also concurrently or as a retry after a lost response, returns the confirmed hold.
+         * @deprecated
+         * @description Deprecated: `submitSections` replaces holds (ADR-0016), and this operation goes with the code that holds seats. A confirmed hold keeps its seat and no longer expires. Repeating the request, also concurrently or as a retry after a lost response, returns the confirmed hold.
          */
         readonly post: operations["confirmSeatHold"];
         readonly delete?: never;
@@ -100,7 +102,7 @@ export interface paths {
          *
          *     The service ends every stream after at most 5 minutes, and the gateway checks the token only when a stream opens. A client opens the next stream with a valid token after a random wait of a few seconds, so that clients do not all return at once, and its first event again holds every section.
          *
-         *     The seats left are for display only: a student gets a seat only through `reserveSeat`.
+         *     The seats left are for display only: a student gets a seat only through `submitSections`, or through the deprecated `reserveSeat`.
          */
         readonly get: operations["streamSeatCounts"];
         readonly put?: never;
@@ -120,12 +122,84 @@ export interface paths {
         };
         /**
          * List the current holds of the calling student with their section, ordered by section code
-         * @description A hold is current while it is confirmed, or held and before its `expiresAt`. A held hold leaves the list once its `expiresAt` passes, even before its seat goes back to the section, since it can no longer be confirmed.
+         * @deprecated
+         * @description Deprecated: `listStudentRegistrations` replaces it (ADR-0016), and it goes with the code that holds seats. A hold is current while it is confirmed, or held and before its `expiresAt`. A held hold leaves the list once its `expiresAt` passes, even before its seat goes back to the section, since it can no longer be confirmed.
          */
         readonly get: operations["listStudentHolds"];
         readonly put?: never;
         readonly post?: never;
         readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/seat-inventory/me/submissions": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Register the calling student in the sections chosen for a round
+         * @description Decides every chosen section at once, under the round's configuration version and student list version, and answers with one outcome per section.
+         *     A new section in one `ALL_TOGETHER` set adds the other sections of that set, and an added section adds nothing more. A new section in several such sets, such as a lecture with several labs, needs one of those sets complete, counting the sections sent, the sections added and the registrations the student keeps. Otherwise it is rejected with `SET_CHOICE_REQUIRED`. A set of one section has no effect, as if it did not exist. A section in no `ALL_TOGETHER` set, such as one only in an `AT_MOST_ONE` set, adds no other section.
+         *     Before any seat is taken, a new section, sent or added, that is not open to the student's groups is rejected, a breach of the credit cap rejects every new section, and a breach of an `AT_MOST_ONE` set rejects that set's new sections. The cap and the sets count the registrations the student keeps in the term, each section once, and hold between concurrent requests of the student too. Seats are then claimed and given back in ascending section ID.
+         *     When the round registers one by one, each section is decided alone, but the new sections of an `ALL_TOGETHER` set are decided together, and so are such sets that share a new section. When the round registers all or none, one rejected section rejects every new section. A section at fault carries its own code, and the others decided with it carry `OTHER_SECTION_FAILED`.
+         *     To swap sections, such as one lab for another, the request also names the registrations to drop. It is then decided all or none in every round: if any section is rejected, nothing is dropped, so a student keeps the old lab when the new one is full. The lecture of both labs stays registered throughout. The request is refused with `SET_CHOICE_REQUIRED` when a section the student keeps would lose its last complete `ALL_TOGETHER` set, and with `INVALID_REQUEST` when it takes a section, sent or added, whose registration it drops. When the round keeps dropped sections closed, the student cannot swap back.
+         *     If a registration to drop was dropped before, the request changes nothing. When all of them were, and every section sent is registered, the request is a retry and gets the first answer. Otherwise it gets `REGISTRATION_ALREADY_DROPPED`, and the client reads the registrations again before it sends another request.
+         *     A section the student is already registered in returns that registration unchanged and adds nothing. When it is in one `ALL_TOGETHER` set, the answer also lists the student's registrations in that set. Repeating the request, also concurrently or as a retry after a lost response, therefore keeps and lists every section it registered. A rejected section may be registered by a later request, for example once a seat is free.
+         *     The decision is published as `SubmissionDecided`, then each registration dropped as `RegistrationDropped`. A consumer that reads them in order sees the new section before the old one goes.
+         *     The gateway forwards the request only with a valid admission ticket of the student, and the ticket must be for the round submitted in.
+         */
+        readonly post: operations["submitSections"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/seat-inventory/me/registrations": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * List the registrations of the calling student in a term, ordered by section code
+         * @description Lists every registration of the student in the term that is not dropped, made in any of its rounds or by the school before opening. A dropped registration leaves the list.
+         */
+        readonly get: operations["listStudentRegistrations"];
+        readonly put?: never;
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/seat-inventory/me/registrations/{registrationId}": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        readonly post?: never;
+        /**
+         * Drop a registration of the calling student, alone or with its whole set
+         * @description Drops the registration and gives its seat back, in one transaction, so a later submission may take it. It needs no admission ticket. When a section the student keeps would lose its last complete `ALL_TOGETHER` set, such as the lecture of the lab dropped, the request is refused with `SET_CHOICE_REQUIRED`. The student then chooses: swap the section through a submission, or drop the whole set.
+         *     With `wholeSet`, the request also drops the student's other registrations in the `ALL_TOGETHER` sets of the section, except a section that another complete set of the student needs. For a section in no such set, `wholeSet` changes nothing.
+         *     The round's configuration decides the sets, whether drops are allowed, and whether the student may register again in the sections they dropped. Each registration dropped is published as `RegistrationDropped`. Submissions and drops of one student in a term are decided one after another.
+         *     The answer lists every registration dropped. Repeating the request, also concurrently or as a retry after a lost response, gives the same list and gives no seat back twice. So does a request for another registration of that list.
+         */
+        readonly delete: operations["dropRegistration"];
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
@@ -178,7 +252,7 @@ export interface components {
             readonly capacity: number;
             /**
              * Format: int32
-             * @description The capacity minus the seats of held and confirmed holds. A hold that expired keeps its seat until the sweep gives it back.
+             * @description The capacity minus the seats of held and confirmed holds and of registrations not dropped. A hold that expired keeps its seat until the sweep gives it back.
              * @example 42
              */
             readonly seatsLeft: number;
@@ -225,6 +299,7 @@ export interface components {
              */
             readonly seatsLeft: number;
         };
+        /** @deprecated */
         readonly SeatHoldResponse: {
             /**
              * Format: uuid
@@ -263,6 +338,7 @@ export interface components {
              */
             readonly status: "HELD" | "CONFIRMED" | "EXPIRED";
         };
+        /** @deprecated */
         readonly StudentHoldsResponse: {
             /**
              * @description The current holds of the student, ordered by section code
@@ -280,6 +356,7 @@ export interface components {
              */
             readonly holds: readonly components["schemas"]["StudentHoldResponse"][];
         };
+        /** @deprecated */
         readonly StudentHoldResponse: {
             /**
              * Format: uuid
@@ -322,6 +399,201 @@ export interface components {
              */
             readonly status: "HELD" | "CONFIRMED";
         };
+        readonly SubmissionRequest: {
+            /**
+             * Format: uuid
+             * @description The ID of the round the student submits in
+             * @example 3c9d7e21-5b4f-4a8e-9f60-1d2e3f4a5b6c
+             */
+            readonly roundId: string;
+            /**
+             * @description The IDs of the chosen sections, each once, in any order. The other sections of an `ALL_TOGETHER` set may be left out, and a section the student is already registered in may be sent again.
+             * @example [
+             *       "6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13",
+             *       "2b3c4d5e-6f70-4a81-92a3-b4c5d6e7f809"
+             *     ]
+             */
+            readonly sectionIds: readonly string[];
+            /**
+             * @description The IDs of the student's registrations in the round's term to drop for the chosen sections, each once, in any order. Absent when the submission drops none.
+             * @example [
+             *       "1d2c3b4a-5f6e-4a7b-8c9d-0e1f2a3b4c5d"
+             *     ]
+             */
+            readonly registrationIdsToDrop?: readonly string[];
+        };
+        readonly SubmissionResponse: {
+            /**
+             * Format: uuid
+             * @description The ID of the round the student submitted in
+             * @example 3c9d7e21-5b4f-4a8e-9f60-1d2e3f4a5b6c
+             */
+            readonly roundId: string;
+            /**
+             * Format: uuid
+             * @description The ID of the round's configuration version that decided the submission (CORE-06)
+             * @example 5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a
+             */
+            readonly configurationVersionId: string;
+            /**
+             * Format: uuid
+             * @description The ID of the version of the round's student list that decided the submission (CORE-06)
+             * @example 7a6b5c4d-3e2f-4a1b-b0c9-d8e7f6a5b4c3
+             */
+            readonly studentListVersionId: string;
+            /**
+             * @description One outcome per section: first the sections sent, in the order of the request, then, in ascending section ID, the sections added and the student's other registrations in the only `ALL_TOGETHER` set of a section sent. It may list more sections than were sent.
+             * @example [
+             *       {
+             *         "sectionId": "6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13",
+             *         "outcome": "REGISTERED",
+             *         "registrationId": "8e7d6c5b-4a39-4b28-9c17-0f1e2d3c4b5a",
+             *         "registeredAt": "2026-12-21T08:00:01Z"
+             *       },
+             *       {
+             *         "sectionId": "2b3c4d5e-6f70-4a81-92a3-b4c5d6e7f809",
+             *         "outcome": "SECTION_FULL"
+             *       }
+             *     ]
+             */
+            readonly sections: readonly components["schemas"]["SubmittedSectionResponse"][];
+            /**
+             * @description The registrations this submission dropped, in ascending section ID. Empty when the request named none, or when a section was rejected.
+             * @example []
+             */
+            readonly droppedRegistrations: readonly components["schemas"]["DroppedRegistrationResponse"][];
+        };
+        readonly SubmittedSectionResponse: {
+            /**
+             * Format: uuid
+             * @description The ID of a section sent in the submission, or of another section of its `ALL_TOGETHER` set
+             * @example 6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13
+             */
+            readonly sectionId: string;
+            /**
+             * @description `REGISTERED` when the student is registered in the section, by this submission or an earlier one.
+             *     Otherwise the error code that rejected the section, which took no seat:
+             *     - `SECTION_NOT_FOUND`: no section of the round's term has this ID.
+             *     - `STUDENT_NOT_IN_ALLOWED_GROUP`: the section is open to some groups only, and the round's student list puts
+             *       the student in none of them.
+             *     - `SECTION_FULL`: the section has no seat left.
+             *     - `OTHER_SECTION_FAILED`: nothing was wrong with this section, but a section decided together with it was
+             *       rejected.
+             *     - `CREDIT_CAP_EXCEEDED`: the new sections would take the student past their credit cap for the term.
+             *     - `SET_LIMIT_EXCEEDED`: the section belongs to an `AT_MOST_ONE` set, and the student would be registered in
+             *       more than one section of it.
+             *     - `SET_CHOICE_REQUIRED`: the request would leave the student in a section that belongs to `ALL_TOGETHER`
+             *       sets, none of them complete. Here it is this section, such as a lecture with several labs, and the
+             *       student chooses a set by sending another of its sections too.
+             *     - `SECTION_CLOSED_AFTER_DROP`: the student dropped this section, alone, with its set or in a swap, and the
+             *       round does not let them register in it again.
+             * @example REGISTERED
+             * @enum {string}
+             */
+            readonly outcome: "REGISTERED" | "SECTION_NOT_FOUND" | "STUDENT_NOT_IN_ALLOWED_GROUP" | "SECTION_FULL" | "OTHER_SECTION_FAILED" | "CREDIT_CAP_EXCEEDED" | "SET_LIMIT_EXCEEDED" | "SET_CHOICE_REQUIRED" | "SECTION_CLOSED_AFTER_DROP";
+            /**
+             * Format: uuid
+             * @description The ID of the registration, present only when the outcome is `REGISTERED`
+             * @example 8e7d6c5b-4a39-4b28-9c17-0f1e2d3c4b5a
+             */
+            readonly registrationId?: string;
+            /**
+             * Format: date-time
+             * @description When the student was registered in the section, in UTC, present only when the outcome is `REGISTERED`
+             * @example 2026-12-21T08:00:01Z
+             */
+            readonly registeredAt?: string;
+        };
+        readonly StudentRegistrationsResponse: {
+            /**
+             * @description The registrations of the student in the term that are not dropped, ordered by section code
+             * @example [
+             *       {
+             *         "registrationId": "8e7d6c5b-4a39-4b28-9c17-0f1e2d3c4b5a",
+             *         "sectionId": "6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13",
+             *         "sectionCode": "SIM101 1",
+             *         "sectionTitle": "Introduction to Programming",
+             *         "roundId": "3c9d7e21-5b4f-4a8e-9f60-1d2e3f4a5b6c",
+             *         "registeredAt": "2026-12-21T08:00:01Z"
+             *       }
+             *     ]
+             */
+            readonly registrations: readonly components["schemas"]["StudentRegistrationResponse"][];
+        };
+        readonly StudentRegistrationResponse: {
+            /**
+             * Format: uuid
+             * @description The ID of the registration
+             * @example 8e7d6c5b-4a39-4b28-9c17-0f1e2d3c4b5a
+             */
+            readonly registrationId: string;
+            /**
+             * Format: uuid
+             * @description The ID of the section the student is registered in
+             * @example 6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13
+             */
+            readonly sectionId: string;
+            /**
+             * @description The code of the section
+             * @example SIM101 1
+             */
+            readonly sectionCode: string;
+            /**
+             * @description The title of the section
+             * @example Introduction to Programming
+             */
+            readonly sectionTitle: string;
+            /**
+             * Format: uuid
+             * @description The ID of the round the student registered in, absent for a registration the school made before opening
+             * @example 3c9d7e21-5b4f-4a8e-9f60-1d2e3f4a5b6c
+             */
+            readonly roundId?: string;
+            /**
+             * Format: date-time
+             * @description When the student was registered in the section, in UTC
+             * @example 2026-12-21T08:00:01Z
+             */
+            readonly registeredAt: string;
+        };
+        readonly DroppedRegistrationsResponse: {
+            /**
+             * @description Every registration dropped together, in ascending section ID
+             * @example [
+             *       {
+             *         "registrationId": "1d2c3b4a-5f6e-4a7b-8c9d-0e1f2a3b4c5d",
+             *         "sectionId": "2b3c4d5e-6f70-4a81-92a3-b4c5d6e7f809",
+             *         "droppedAt": "2026-12-21T08:10:00Z"
+             *       },
+             *       {
+             *         "registrationId": "8e7d6c5b-4a39-4b28-9c17-0f1e2d3c4b5a",
+             *         "sectionId": "6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13",
+             *         "droppedAt": "2026-12-21T08:10:00Z"
+             *       }
+             *     ]
+             */
+            readonly registrations: readonly components["schemas"]["DroppedRegistrationResponse"][];
+        };
+        readonly DroppedRegistrationResponse: {
+            /**
+             * Format: uuid
+             * @description The ID of the registration
+             * @example 8e7d6c5b-4a39-4b28-9c17-0f1e2d3c4b5a
+             */
+            readonly registrationId: string;
+            /**
+             * Format: uuid
+             * @description The ID of the section the student was registered in
+             * @example 6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13
+             */
+            readonly sectionId: string;
+            /**
+             * Format: date-time
+             * @description When the registration was dropped, in UTC
+             * @example 2026-12-21T08:10:00Z
+             */
+            readonly droppedAt: string;
+        };
         readonly ErrorResponse: {
             readonly code: string;
             readonly message: string;
@@ -349,6 +621,15 @@ export interface components {
         };
         /** @description No section has this ID (`SECTION_NOT_FOUND`) */
         readonly SectionNotFound: {
+            headers: {
+                readonly [name: string]: unknown;
+            };
+            content: {
+                readonly "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description No round of the tenant has this ID (`ROUND_NOT_FOUND`), or no registration of the calling student in the round's term has an ID that the request drops (`REGISTRATION_NOT_FOUND`) */
+        readonly RoundOrRegistrationNotFound: {
             headers: {
                 readonly [name: string]: unknown;
             };
@@ -410,6 +691,26 @@ export interface components {
          */
         readonly HoldId: string;
         /**
+         * @description The ID of a registration of the calling student
+         * @example 8e7d6c5b-4a39-4b28-9c17-0f1e2d3c4b5a
+         */
+        readonly RegistrationId: string;
+        /**
+         * @description The ID of the term whose registrations are listed
+         * @example a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
+         */
+        readonly TermId: string;
+        /**
+         * @description The ID of the open round the student drops in, whose configuration decides whether drops are allowed
+         * @example 3c9d7e21-5b4f-4a8e-9f60-1d2e3f4a5b6c
+         */
+        readonly RoundId: string;
+        /**
+         * @description Whether to drop the student's other registrations in the `ALL_TOGETHER` sets of the section too
+         * @example true
+         */
+        readonly WholeSet: boolean;
+        /**
          * @description The ID of the caller's tenant, which the gateway sets to the `tenant` claim of the verified token, replacing any value the client sent, as it does for `X-Internal-User-Id` (API-16). A service sets the tenant of each transaction from this header, so a request reaches only that tenant's data (CORE-11, CORE-12, ADR-0015).
          * @example 4b8e2f1c-6a3d-4c7e-9f0b-1d2a3c4e5f60
          */
@@ -419,6 +720,11 @@ export interface components {
          * @example 00000000-0000-0000-0000-00000000000a
          */
         readonly InternalUserId: string;
+        /**
+         * @description The ID of the round that the admission ticket names, which the gateway sets once it has verified the ticket, replacing any value the client sent, as it does for `X-Internal-User-Id` (API-16). A service compares it with the round of the request, so a ticket admits the student to its own round only (CORE-12, ADR-0017).
+         * @example 3c9d7e21-5b4f-4a8e-9f60-1d2e3f4a5b6c
+         */
+        readonly InternalAdmissionRoundId: string;
     };
     requestBodies: never;
     headers: never;
@@ -762,6 +1068,187 @@ export interface operations {
             };
             readonly 400: components["responses"]["InvalidRequest"];
             readonly 401: components["responses"]["Unauthorized"];
+            readonly 500: components["responses"]["InternalError"];
+            readonly 502: components["responses"]["BadGateway"];
+            readonly 503: components["responses"]["ServiceUnavailable"];
+            readonly 504: components["responses"]["GatewayTimeout"];
+        };
+    };
+    readonly submitSections: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /**
+                 * @description The ID of the caller, which the gateway sets to the `sub` of the verified token, replacing any value the client sent (API-16). A service trusts the caller only from this header (CORE-12).
+                 * @example 00000000-0000-0000-0000-00000000000a
+                 */
+                readonly "X-Internal-User-Id": components["parameters"]["InternalUserId"];
+                /**
+                 * @description The ID of the caller's tenant, which the gateway sets to the `tenant` claim of the verified token, replacing any value the client sent, as it does for `X-Internal-User-Id` (API-16). A service sets the tenant of each transaction from this header, so a request reaches only that tenant's data (CORE-11, CORE-12, ADR-0015).
+                 * @example 4b8e2f1c-6a3d-4c7e-9f0b-1d2a3c4e5f60
+                 */
+                readonly "X-Internal-Tenant-Id": components["parameters"]["InternalTenantId"];
+                /**
+                 * @description The ID of the round that the admission ticket names, which the gateway sets once it has verified the ticket, replacing any value the client sent, as it does for `X-Internal-User-Id` (API-16). A service compares it with the round of the request, so a ticket admits the student to its own round only (CORE-12, ADR-0017).
+                 * @example 3c9d7e21-5b4f-4a8e-9f60-1d2e3f4a5b6c
+                 */
+                readonly "X-Internal-Admission-Round-Id": components["parameters"]["InternalAdmissionRoundId"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["SubmissionRequest"];
+            };
+        };
+        readonly responses: {
+            /** @description Submission decided, with one outcome per section sent or added */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SubmissionResponse"];
+                };
+            };
+            readonly 400: components["responses"]["InvalidRequest"];
+            readonly 401: components["responses"]["Unauthorized"];
+            /** @description The gateway found no valid admission ticket of the student, or the ticket is for another round than `roundId` (`ADMISSION_REQUIRED`), or the student is not in the round's student list (`STUDENT_NOT_IN_ROUND`), or the request names registrations to drop and the round allows no drops (`DROPS_NOT_ALLOWED`) */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            readonly 404: components["responses"]["RoundOrRegistrationNotFound"];
+            /** @description The round is not open, before its opening time or after its closing time (`ROUND_NOT_OPEN`), or the request drops registrations and would leave the student in a section that belongs to `ALL_TOGETHER` sets, none of them complete (`SET_CHOICE_REQUIRED`), or a registration to drop was dropped before and the request is no retry (`REGISTRATION_ALREADY_DROPPED`) */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            readonly 500: components["responses"]["InternalError"];
+            readonly 502: components["responses"]["BadGateway"];
+            readonly 503: components["responses"]["ServiceUnavailable"];
+            readonly 504: components["responses"]["GatewayTimeout"];
+        };
+    };
+    readonly listStudentRegistrations: {
+        readonly parameters: {
+            readonly query: {
+                /**
+                 * @description The ID of the term whose registrations are listed
+                 * @example a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
+                 */
+                readonly termId: components["parameters"]["TermId"];
+            };
+            readonly header: {
+                /**
+                 * @description The ID of the caller, which the gateway sets to the `sub` of the verified token, replacing any value the client sent (API-16). A service trusts the caller only from this header (CORE-12).
+                 * @example 00000000-0000-0000-0000-00000000000a
+                 */
+                readonly "X-Internal-User-Id": components["parameters"]["InternalUserId"];
+                /**
+                 * @description The ID of the caller's tenant, which the gateway sets to the `tenant` claim of the verified token, replacing any value the client sent, as it does for `X-Internal-User-Id` (API-16). A service sets the tenant of each transaction from this header, so a request reaches only that tenant's data (CORE-11, CORE-12, ADR-0015).
+                 * @example 4b8e2f1c-6a3d-4c7e-9f0b-1d2a3c4e5f60
+                 */
+                readonly "X-Internal-Tenant-Id": components["parameters"]["InternalTenantId"];
+            };
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Registrations found, possibly none */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["StudentRegistrationsResponse"];
+                };
+            };
+            readonly 400: components["responses"]["InvalidRequest"];
+            readonly 401: components["responses"]["Unauthorized"];
+            readonly 500: components["responses"]["InternalError"];
+            readonly 502: components["responses"]["BadGateway"];
+            readonly 503: components["responses"]["ServiceUnavailable"];
+            readonly 504: components["responses"]["GatewayTimeout"];
+        };
+    };
+    readonly dropRegistration: {
+        readonly parameters: {
+            readonly query: {
+                /**
+                 * @description The ID of the open round the student drops in, whose configuration decides whether drops are allowed
+                 * @example 3c9d7e21-5b4f-4a8e-9f60-1d2e3f4a5b6c
+                 */
+                readonly roundId: components["parameters"]["RoundId"];
+                /**
+                 * @description Whether to drop the student's other registrations in the `ALL_TOGETHER` sets of the section too
+                 * @example true
+                 */
+                readonly wholeSet?: components["parameters"]["WholeSet"];
+            };
+            readonly header: {
+                /**
+                 * @description The ID of the caller, which the gateway sets to the `sub` of the verified token, replacing any value the client sent (API-16). A service trusts the caller only from this header (CORE-12).
+                 * @example 00000000-0000-0000-0000-00000000000a
+                 */
+                readonly "X-Internal-User-Id": components["parameters"]["InternalUserId"];
+                /**
+                 * @description The ID of the caller's tenant, which the gateway sets to the `tenant` claim of the verified token, replacing any value the client sent, as it does for `X-Internal-User-Id` (API-16). A service sets the tenant of each transaction from this header, so a request reaches only that tenant's data (CORE-11, CORE-12, ADR-0015).
+                 * @example 4b8e2f1c-6a3d-4c7e-9f0b-1d2a3c4e5f60
+                 */
+                readonly "X-Internal-Tenant-Id": components["parameters"]["InternalTenantId"];
+            };
+            readonly path: {
+                /**
+                 * @description The ID of a registration of the calling student
+                 * @example 8e7d6c5b-4a39-4b28-9c17-0f1e2d3c4b5a
+                 */
+                readonly registrationId: components["parameters"]["RegistrationId"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Registrations dropped, by this request or an earlier one */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["DroppedRegistrationsResponse"];
+                };
+            };
+            readonly 400: components["responses"]["InvalidRequest"];
+            readonly 401: components["responses"]["Unauthorized"];
+            /** @description The round allows no drops (`DROPS_NOT_ALLOWED`), or the student is not in the round's student list (`STUDENT_NOT_IN_ROUND`) */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            readonly 404: components["responses"]["RoundOrRegistrationNotFound"];
+            /** @description The round is not open, before its opening time or after its closing time (`ROUND_NOT_OPEN`), or the request would leave the student in a section that belongs to `ALL_TOGETHER` sets, none of them complete (`SET_CHOICE_REQUIRED`) */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             readonly 500: components["responses"]["InternalError"];
             readonly 502: components["responses"]["BadGateway"];
             readonly 503: components["responses"]["ServiceUnavailable"];
