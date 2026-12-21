@@ -121,8 +121,9 @@ public final class SeatCountReading implements AutoCloseable {
     private void keep(String line) {
         if (line.startsWith("data: ")) {
             SeatCountsEvent event = parse(line.substring("data: ".length()));
-            event.sections().forEach(count -> seatsLeft.put(count.sectionId(), count.seatsLeft()));
+            // The event comes first, so a test that waits for a number then finds the event that brought it.
             events.add(event);
+            event.sections().forEach(count -> seatsLeft.put(count.sectionId(), count.seatsLeft()));
         } else if (line.startsWith(":")) {
             comments.add(line);
         }

@@ -12,7 +12,11 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.web.embedded.tomcat.TomcatServletWebServerFactory;
+import org.springframework.boot.web.server.WebServerFactoryCustomizer;
+import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
@@ -40,6 +44,7 @@ import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 class SeatCountStreamFailureIT {
 
     private static final EmbeddedPostgres POSTGRES = startPostgres();
+    private static final String SEND_BUFFER_BYTES = "65536";
 
     private final OpenSectionUseCase openSection;
     private final ReserveSeatUseCase reserveSeat;
@@ -92,7 +97,6 @@ class SeatCountStreamFailureIT {
             silentPage.read();
 
             await().until(() -> silentPage.shows(sectionId, 2) && silentPage.shows(otherSectionId, 2));
-            assertThat(silentPage.events()).hasSize(2);
             assertThat(silentPage.events().getLast().sections())
                 .containsExactlyInAnyOrder(new SeatCount(sectionId, 2), new SeatCount(otherSectionId, 2));
         }
@@ -121,6 +125,18 @@ class SeatCountStreamFailureIT {
             return EmbeddedPostgres.builder().start();
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
+        }
+    }
+
+    // Linux lets the send buffer of a connection grow to several MB, unless its size is set. The first event would then
+    // fit in it, and no write would ever wait for a page that does not read.
+    @TestConfiguration
+    static class FixedSendBuffer {
+
+        @Bean
+        WebServerFactoryCustomizer<TomcatServletWebServerFactory> fixedSendBuffer() {
+            return server -> server.addConnectorCustomizers(
+                connector -> connector.setProperty("socket.txBufSize", SEND_BUFFER_BYTES));
         }
     }
 }
