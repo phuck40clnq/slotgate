@@ -27,6 +27,39 @@ flowchart LR
 4. `auth-service` and `seat-inventory-service` answer `403` to a request without that secret ([ADR-0021](../adr/0021-admit-only-requests-that-carry-the-secret-of-the-gateway.md)).
 5. The service reads the caller only from `X-Internal-User-Id`, following CORE-12, and answers errors in the format of [the error contract](../../contracts/openapi/error/error.openapi.yaml).
 
+## Two students and the last seat
+
+Two students press at the same moment while one seat is left. The database takes the seat in one statement that also checks the capacity ([ADR-0005](../adr/0005-claim-seats-with-an-atomic-conditional-update.md)), so only one of them gets it. Both requests pass through the gateway, which the diagram leaves out.
+
+```mermaid
+sequenceDiagram
+    participant a as Page of student A
+    participant b as Page of student B
+    participant seats as seat-inventory-service
+    participant db as slotgate_seat_inventory
+
+    par
+        a->>seats: Hold a seat
+    and
+        b->>seats: Hold a seat
+    end
+    seats->>db: Take a seat for A if one is left
+    db-->>seats: Taken
+    seats->>db: Take a seat for B if one is left
+    db-->>seats: None left
+    seats-->>a: The seat is held
+    seats-->>b: SECTION_FULL
+    seats->>db: Read the seats left, once a second
+    db-->>seats: 0
+    par
+        seats-->>a: 0 seats left
+    and
+        seats-->>b: 0 seats left
+    end
+```
+
+A page on screen receives the new number over server-sent events, without a new request. When the service has reached its stream limit, a page keeps the numbers it loaded ([ADR-0019](../adr/0019-push-seats-left-to-pages-with-server-sent-events.md)).
+
 ## Events
 
 Events are Avro records, defined in `contracts/avro/` and registered in Schema Registry, following the [event standard](../standards/events.md).

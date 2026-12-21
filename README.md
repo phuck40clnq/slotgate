@@ -1,33 +1,88 @@
 # Slot Gate
 
-The repository of Slot Gate, a course registration platform shared by many schools, for anyone who builds or runs it. Slot Gate runs on simulated data based on public regulations and holds no real personal data.
+[![verify](https://github.com/phuck40clnq/slotgate/actions/workflows/verify.yml/badge.svg?branch=main)](https://github.com/phuck40clnq/slotgate/actions/workflows/verify.yml) ![Java 21](https://img.shields.io/badge/Java-21-b07219) ![Spring Boot](https://img.shields.io/badge/Spring_Boot-6db33f) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169e1) ![TypeScript](https://img.shields.io/badge/TypeScript-3178c6)
 
-## Start here
+Course registration that never gives out more seats than a section has, even when hundreds of students press at the same moment. For anyone who evaluates, builds or runs it.
 
-1. [Product](docs/core/product.md): what Slot Gate is, who uses it and the targets it is measured against
-2. [Core rules](docs/core/rules.md): what no change may break
-3. [Documentation standard](docs/README.md): which documents exist, when they are written and how
+![Two students on the section list of the demo school, both seeing section SIM402 1 as full](docs/images/live-seats.png)
+
+The student on the right takes the last seat. The page on the left shows it about a second later, without a click.
+
+## How it works
+
+```mermaid
+flowchart LR
+    student([Student]):::person
+
+    subgraph school ["<b>The school builds</b>"]
+        direction TB
+        pages["<b>School website</b><br/>uses the Slot Gate software<br/>development kit (SDK)"]:::schoolBox
+        server["<b>School server</b><br/>keeps the student accounts"]:::schoolBox
+    end
+
+    subgraph slotgate ["<b>Slot Gate runs</b>"]
+        direction LR
+        gateway["<b>Gateway</b><br/>the only way in"]:::slotgateBox
+        auth["<b>Auth service</b><br/>issues student tickets"]:::slotgateBox
+        seats["<b>Seat inventory service</b><br/>never over capacity"]:::main
+        authdb[("Auth<br/>database")]:::store
+        seatsdb[("Seat<br/>database")]:::store
+    end
+
+    student --> pages
+    pages -->|"① Sign in"| server
+    server -->|"② Get a student ticket"| gateway
+    pages ==>|"③ Hold and confirm a seat"| gateway
+    gateway -.->|"④ Seats left, live"| pages
+    gateway --> auth --> authdb
+    gateway ==> seats ==> seatsdb
+
+    classDef person fill:#1f2937,stroke:#1f2937,color:#ffffff
+    classDef schoolBox fill:#fef3c7,stroke:#d97706,color:#1f2937
+    classDef slotgateBox fill:#dbeafe,stroke:#1d4f91,color:#1f2937
+    classDef main fill:#1d4f91,stroke:#1d4f91,color:#ffffff
+    classDef store fill:#e5e7eb,stroke:#6b7280,color:#1f2937
+    style school fill:none,stroke:#d97706,stroke-dasharray:5 5
+    style slotgate fill:none,stroke:#3b82f6,stroke-dasharray:5 5
+```
+
+A school keeps its website and its student accounts. Slot Gate handles the part that breaks on opening day: handing out seats. The thick line is the path of a seat. The [architecture overview](docs/architecture/overview.md) has every service.
+
+## What it guarantees
+
+- 200 students want 10 seats at once: exactly 10 get one.
+- One student presses 200 times at once: one seat is held.
+- A student confirms while the hold expires: the seat is confirmed or given back, never both.
+
+[Integration tests](services/seat-inventory-service/src/test/java/com/example/seatinventory/application/usecase/) check all three on every change.
+
+## What runs today
+
+- Students hold a seat, confirm it, or lose it after 5 minutes.
+- Seats left change on open pages without a reload.
+
+All data is simulated, based on public regulations; none is real personal data.
 
 ## Components
 
 | Component | Port | What it does |
 |---|---|---|
-| [`gateway-service`](services/gateway-service/README.md) | 8080 | The only public entry: routing, JWT verification, identity headers, unified errors |
-| [`auth-service`](services/auth-service/README.md) | 8082 | Registration, login, RS256 JWT issuance and JWKS; publishes `UserRegistered` and `UserLoggedIn` |
+| [`gateway-service`](services/gateway-service/README.md) | 8080 | The only public entry: checks tokens and routes requests |
+| [`auth-service`](services/auth-service/README.md) | 8082 | Student tickets, signed tokens and their public keys |
 | [`user-service`](services/user-service/README.md) | 8083 | User profiles; consumes `UserRegistered` |
-| [`seat-inventory-service`](services/seat-inventory-service/README.md) | 8084 | Sections and seat holds that never exceed capacity, with confirmation and expiry |
+| [`seat-inventory-service`](services/seat-inventory-service/README.md) | 8084 | Sections, seat holds and live seat counts |
 | [`test-service`](services/test-service/README.md) | 6868 | Sandbox for routing, contract and event experiments |
 | [`contracts/`](contracts/README.md) | | OpenAPI and Avro contracts between services and clients |
 | [`platform/java/`](platform/java/README.md) | | Shared build baseline of Java services |
 | [`platform/typescript/`](platform/typescript/README.md) | | Shared compiler configuration of TypeScript packages |
 | [`templates/spring-boot-service/`](templates/spring-boot-service/README.md) | | Template every Java service is copied from |
-| [`sdk/`](sdk/README.md) | | TypeScript software development kit (SDK) that a school's pages use to call Slot Gate |
-| [`examples/demo-school/`](examples/demo-school/README.md) | 3000, 3001 | Fictional school whose pages call Slot Gate through the SDK, and whose server signs its students in |
+| [`sdk/`](sdk/README.md) | | TypeScript SDK for a school's pages |
+| [`examples/demo-school/`](examples/demo-school/README.md) | 3000, 3001 | Fictional school that uses the SDK |
 | [`infrastructure/postgres/`](infrastructure/postgres/README.md) | 5432 | One PostgreSQL database and role per service |
 | [`infrastructure/kafka/`](infrastructure/kafka/README.md) | 9092, 8081, 2181 | Kafka, Schema Registry and ZooKeeper |
-| [`infrastructure/load-tests/`](infrastructure/load-tests/README.md) | | k6 scripts that measure the services under load |
+| [`infrastructure/load-tests/`](infrastructure/load-tests/README.md) | | Load tests with k6 |
 
-How the components work together is in the [architecture overview](docs/architecture/overview.md). A new service takes the next free port and is added to this table.
+A new service takes the next free port and is added to this table.
 
 ## Getting started
 
