@@ -30,6 +30,9 @@ logging:
     '[org.springframework]': INFO
     '[com.example]': DEBUG
 
+gateway-secret:
+  value: ${GATEWAY_SECRET}
+
 app:
   security:
     jwt:

@@ -37,6 +37,14 @@ public enum FilterOrder {
      */
     IDENTITY_PROPAGATION(
         SecurityWebFiltersOrder.AUTHENTICATION.getOrder() + 10
+    ),
+
+    /**
+     * Adds the secret of the gateway once the caller is known,
+     * so a request that is refused never carries it.
+     */
+    GATEWAY_SECRET(
+        SecurityWebFiltersOrder.AUTHENTICATION.getOrder() + 20
     );
 
     private final int value;

@@ -47,6 +47,9 @@ logging:
   level:
     root: INFO
 
+gateway-secret:
+  value: ${GATEWAY_SECRET}
+
 # Gateway config
 gateway:
   cors:

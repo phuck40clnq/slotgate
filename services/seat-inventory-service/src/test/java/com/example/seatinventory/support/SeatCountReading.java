@@ -23,6 +23,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import com.example.seatinventory.adapter.web.dto.SeatCountsEvent;
+import com.example.seatinventory.common.filter.GatewaySecretFilter;
 
 /**
  * Opens one seat count stream as a page does, and keeps what it reads until it is closed.
@@ -50,6 +51,7 @@ public final class SeatCountReading implements AutoCloseable {
     public static SeatCountReading start(String serviceUrl) {
         HttpRequest request = HttpRequest.newBuilder(URI.create(serviceUrl + PATH))
             .header("Accept", "text/event-stream")
+            .header(GatewaySecretFilter.HEADER, GatewayCaller.SECRET)
             .build();
         try {
             // A client of its own gives every stream its own connection, as every page has.
@@ -73,7 +75,9 @@ public final class SeatCountReading implements AutoCloseable {
             socket.setReceiveBufferSize(SMALL_BUFFER_BYTES);
             socket.connect(new InetSocketAddress(service.getHost(), service.getPort()));
             // HTTP/1.0 has no chunks, so the bytes of the connection are the lines of the stream.
-            socket.getOutputStream().write(("GET " + PATH + " HTTP/1.0\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            String request = "GET " + PATH + " HTTP/1.0\r\n"
+                + GatewaySecretFilter.HEADER + ": " + GatewayCaller.SECRET + "\r\n\r\n";
+            socket.getOutputStream().write(request.getBytes(StandardCharsets.US_ASCII));
             return new SeatCountReading(socket.getInputStream());
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);

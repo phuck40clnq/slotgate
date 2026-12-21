@@ -11,6 +11,8 @@ const RUN_ID = __ENV.RUN_ID;
 const SEATS = Number(__ENV.SEATS || 10);
 const WARMUP_SECONDS = Number(__ENV.WARMUP_SECONDS || 15);
 const SEAT_INVENTORY_URL = __ENV.SEAT_INVENTORY_URL || 'http://localhost:8084';
+// The secret that seat-inventory-service asks of a caller that skips the gateway (ADR-0021).
+const GATEWAY_SECRET = __ENV.GATEWAY_SECRET || 'local-gateway-secret-which-protects-nothing';
 const GATEWAY_URL = __ENV.GATEWAY_URL || 'http://localhost:8080';
 
 // Each entry is {"student": "<uuid>", "token": "<token whose sub is that student>"}.
@@ -82,7 +84,10 @@ function openSection(name, capacity) {
   const response = http.post(
     `${SEAT_INVENTORY_URL}/api/v1/seat-inventory/sections`,
     JSON.stringify({ code: `load-${RUN_ID}-${name}`, title: 'Load test section', capacity }),
-    { headers: { 'Content-Type': 'application/json' }, tags: { phase: 'setup' } },
+    {
+      headers: { 'Content-Type': 'application/json', 'X-Internal-Gateway-Secret': GATEWAY_SECRET },
+      tags: { phase: 'setup' },
+    },
   );
   if (response.status !== 201) {
     throw new Error(`Opening section ${name} answered ${response.status}: ${response.body}`);

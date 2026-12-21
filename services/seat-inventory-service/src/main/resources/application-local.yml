@@ -3,3 +3,7 @@ spring:
     url: jdbc:postgresql://localhost:5432/${DB_NAME:slotgate_seat_inventory}
     username: ${DB_USER:slotgate_seat_inventory}
     password: ${DB_PASS:slotgate_seat_inventory}
+
+# Public, so it protects nothing: any other profile needs a secret of its own.
+gateway-secret:
+  value: ${GATEWAY_SECRET:local-gateway-secret-which-protects-nothing}
