@@ -26,6 +26,8 @@ export interface FakeGateway {
   readonly requests: readonly RecordedRequest[];
   /** Settles once the first half of a body that does not complete has left the server. */
   readonly partBodySent: Promise<void>;
+  /** Settles once the connection of a stalled response has closed. */
+  readonly stalledConnectionClosed: Promise<void>;
   close(): Promise<void>;
 }
 
@@ -37,6 +39,10 @@ export async function startFakeGateway(first: CannedResponse, ...later: CannedRe
   const partBodySent = new Promise<void>((resolve) => {
     markPartBodySent = resolve;
   });
+  let markStalledConnectionClosed = () => {};
+  const stalledConnectionClosed = new Promise<void>((resolve) => {
+    markStalledConnectionClosed = resolve;
+  });
   const server = createServer((request, reply) => {
     const response = responses[Math.min(requests.length, responses.length - 1)] ?? first;
     requests.push({ method: request.method, path: request.url, headers: request.headers });
@@ -47,15 +53,24 @@ export async function startFakeGateway(first: CannedResponse, ...later: CannedRe
       'Content-Type': response.contentType,
       'Content-Length': Buffer.byteLength(response.body),
     });
+    if (response.ending === 'stalled') {
+      reply.on('close', markStalledConnectionClosed);
+    }
     answer(reply, response, markPartBodySent);
   });
   await listen(server);
   const { port } = server.address() as AddressInfo;
-  return { baseUrl: `http://127.0.0.1:${port}`, requests, partBodySent, close: () => close(server) };
+  const baseUrl = `http://127.0.0.1:${port}`;
+  return { baseUrl, requests, partBodySent, stalledConnectionClosed, close: () => close(server) };
 }
 
 export function json(status: number, body: unknown): CannedResponse {
   return { status, contentType: 'application/json', headers: {}, body: JSON.stringify(body), ending: 'complete' };
+}
+
+/** A stream of server-sent events with these lines, exactly as a real one sends them. */
+export function eventStream(body: string): CannedResponse {
+  return { status: 200, contentType: 'text/event-stream;charset=UTF-8', headers: {}, body, ending: 'complete' };
 }
 
 export function text(status: number, body: string): CannedResponse {

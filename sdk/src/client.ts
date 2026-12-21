@@ -1,5 +1,5 @@
 import type { components } from './generated/seat-inventory.ts';
-import { type Connection, callJson, type RequestOptions } from './http.ts';
+import { type Connection, callJson, type RequestOptions, streamJson } from './http.ts';
 import { createServerClock } from './server-clock.ts';
 
 /** One section with its seats left. */
@@ -16,6 +16,9 @@ export type StudentHold = components['schemas']['StudentHoldResponse'];
 
 /** The current holds of the student, ordered by section code. */
 export type StudentHoldList = components['schemas']['StudentHoldsResponse'];
+
+/** The seats left in some sections: in all of them at the start of a stream, then in those that opened or changed. */
+export type SeatCountsEvent = components['schemas']['SeatCountsEvent'];
 
 /** What a school passes to create a client. */
 export interface SlotGateClientOptions {
@@ -44,6 +47,25 @@ export interface SlotGateClient {
    * @throws The error of `getTicket` when it rejects, and the reason of `signal` when the call is aborted.
    */
   listSections(options?: RequestOptions): Promise<SectionList>;
+
+  /**
+   * Streams the seats left as they change, for display only: `reserveSeat` alone decides who gets a seat. The request
+   * leaves when the iteration starts. Slot Gate ends a stream after some minutes, and the iteration then ends without
+   * an error. Open the next stream after a random wait of a few seconds, so that pages do not all return at once.
+   *
+   * @throws {SlotGateApiError} `GATEWAY_401` when the ticket is missing, invalid or expired.
+   * @throws {SlotGateApiError} `SEAT_STREAM_LIMIT_REACHED` when no more streams may open; do not retry by yourself.
+   * @throws {SlotGateApiError} `INTERNAL_ERROR` when the seat inventory fails inside.
+   * @throws {SlotGateApiError} `GATEWAY_500` when the gateway fails inside.
+   * @throws {SlotGateApiError} `GATEWAY_502` when the gateway cannot connect to the seat inventory.
+   * @throws {SlotGateApiError} `GATEWAY_503` when the gateway knows no instance of the seat inventory.
+   * @throws {SlotGateApiError} `GATEWAY_504` when the seat inventory does not answer the gateway in time.
+   * @throws {SlotGateTransportError} `SDK_NETWORK_FAILURE` when Slot Gate cannot be reached, or the stream breaks off
+   *   or falls silent.
+   * @throws {SlotGateTransportError} `SDK_UNREADABLE_RESPONSE` when the response or an event breaks the contract.
+   * @throws The error of `getTicket` when it rejects, and the reason of `signal` when the call is aborted.
+   */
+  streamSeatCounts(options?: RequestOptions): AsyncIterable<SeatCountsEvent>;
 
   /**
    * Holds one seat in a section for the student of the ticket. While the student holds or has confirmed a seat in
@@ -123,6 +145,8 @@ export function createSlotGateClient(options: SlotGateClientOptions): SlotGateCl
   };
   return {
     listSections: (requestOptions = {}) => callJson(connection, 'GET', 'api/seat-inventory/sections', requestOptions),
+    streamSeatCounts: (requestOptions = {}) =>
+      streamJson(connection, 'api/seat-inventory/seat-counts', 'seat-counts', requestOptions),
     reserveSeat: (sectionId, requestOptions = {}) =>
       callJson(
         connection,

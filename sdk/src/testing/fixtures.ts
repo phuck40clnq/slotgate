@@ -1,4 +1,4 @@
-import type { SeatHold, SectionList, StudentHoldList } from '../client.ts';
+import type { SeatCountsEvent, SeatHold, SectionList, StudentHoldList } from '../client.ts';
 import type { ErrorResponse } from '../errors.ts';
 
 export const sectionId = '6f1c2b9e-3d4a-4c8e-9a51-2e7d0b6c4f13';
@@ -49,6 +49,10 @@ export function aSectionList(): SectionList {
       },
     ],
   };
+}
+
+export function aSeatCountsEvent(seatsLeft: number): SeatCountsEvent {
+  return { sections: [{ sectionId, seatsLeft }] };
 }
 
 export function anErrorBody(code: string): ErrorResponse {
