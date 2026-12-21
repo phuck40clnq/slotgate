@@ -31,7 +31,8 @@ button:disabled {
 }
 
 a:focus-visible,
-button:focus-visible {
+button:focus-visible,
+input:focus-visible {
   outline: 3px solid #1f4e8c;
   outline-offset: 2px;
 }
@@ -102,22 +103,138 @@ button:focus-visible {
   background: #e4e9ef;
 }
 
+.sign-in-page {
+  display: grid;
+  gap: 1.25rem;
+}
+
+/* The form on the right of the other parts, wide enough for its fields on a tablet too. The last row takes the height
+   that the form has left over, so that the parts beside it do not spread. */
+@media (min-width: 48rem) {
+  .sign-in-page {
+    grid-template: "round form" auto "notices form" auto "accounts form" 1fr / 2fr minmax(22rem, 1fr);
+    gap: 1.25rem 1.5rem;
+    align-items: start;
+  }
+
+  .sign-in {
+    grid-area: form;
+  }
+
+  .registration-round {
+    grid-area: round;
+  }
+
+  .notices {
+    grid-area: notices;
+  }
+
+  .demo-accounts {
+    grid-area: accounts;
+  }
+}
+
+.sign-in,
+.notices,
 .demo-accounts {
-  margin-top: 1rem;
-  padding: 0.75rem 1rem;
   background: #ffffff;
   border: 1px solid #c3ced9;
+  border-radius: 8px;
+}
+
+.sign-in h1 {
+  margin: 0;
+  padding: 0.75rem 1.25rem;
+  font-size: 1.2rem;
+  color: #ffffff;
+  background: #1f4e8c;
+  border-radius: 7px 7px 0 0;
+}
+
+.sign-in-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.sign-in-fields p {
+  margin: 0;
+}
+
+.sign-in-warning {
+  padding: 0.6rem 0.8rem;
+  font-size: 0.95rem;
+  color: #7a4a00;
+  background: #fdf0d5;
   border-radius: 6px;
 }
 
-.demo-accounts h2 {
+.sign-in [role="alert"] {
+  font-weight: 600;
+  color: #8a1f24;
+}
+
+.sign-in label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+.sign-in input {
+  padding: 0.7rem 0.8rem;
+  font: inherit;
+  font-weight: 400;
+  color: inherit;
+  background: #ffffff;
+  border: 1px solid #7d8b9a;
+  border-radius: 6px;
+}
+
+.sign-in button {
+  align-self: stretch;
+  padding: 0.7rem;
+  font-weight: 600;
+}
+
+.registration-round {
+  padding: 1.1rem 1.25rem;
+  background: #e8f0f9;
+  border-left: 6px solid #1f4e8c;
+  border-radius: 8px;
+}
+
+.registration-round h2 {
   margin: 0;
-  font-size: 1rem;
+  font-size: 1.5rem;
+  color: #1f4e8c;
+}
+
+.notices,
+.demo-accounts {
+  padding: 1rem 1.25rem;
+}
+
+.notices h2,
+.demo-accounts h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.notices ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  line-height: 1.5;
+}
+
+.notices li + li {
+  margin-top: 0.35rem;
 }
 
 .demo-accounts th,
 .demo-accounts td {
-  padding: 0.25rem 1.5rem 0.25rem 0;
+  padding: 0.3rem 2rem 0.3rem 0;
   text-align: left;
 }
 
@@ -284,19 +401,6 @@ button:focus-visible {
   margin-top: 0;
   box-sizing: border-box;
   box-shadow: 0 6px 18px rgb(29 39 51 / 22%);
-}
-
-.sign-in {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  max-width: 32rem;
-}
-
-.sign-in label {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
 }
 
 .confirm {
@@ -493,6 +597,7 @@ button:focus-visible {
 @media print {
   .page-header,
   .account-toggle,
+  .sign-in h1,
   .section-table thead th {
     color: #1d2733;
     background: none;

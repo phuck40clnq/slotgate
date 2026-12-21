@@ -8,17 +8,23 @@ import { App } from './app.tsx';
 import { creditLine } from './credit.ts';
 import { routes } from './routes.tsx';
 
-function renderApp() {
+function renderApp(schoolServer = new FakeSchoolServer()) {
   const client = new FakeSlotGateClient();
   client.staysPending();
   render(
     <App
       client={client}
       queryClient={new QueryClient()}
-      schoolServer={new FakeSchoolServer()}
+      schoolServer={schoolServer}
       router={createMemoryRouter(routes)}
     />,
   );
+}
+
+function headerLinks() {
+  return within(screen.getByRole('banner'))
+    .getAllByRole('link')
+    .map((link) => link.textContent);
 }
 
 describe('App', () => {
@@ -66,5 +72,26 @@ describe('App', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
 
     expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeDefined();
+    expect(headerLinks()).toEqual(['Trường Demo']);
+  });
+
+  it('shows a visitor only the name of the school in the header', async () => {
+    renderApp(new FakeSchoolServer(false));
+
+    await screen.findByRole('heading', { name: 'Đăng nhập' });
+
+    expect(headerLinks()).toEqual(['Trường Demo']);
+  });
+
+  it('shows the links to the pages once the student signs in', async () => {
+    renderApp(new FakeSchoolServer(false));
+    await screen.findByRole('heading', { name: 'Đăng nhập' });
+
+    fireEvent.change(screen.getByLabelText('Tên đăng nhập'), { target: { value: 'sv01' } });
+    fireEvent.change(screen.getByLabelText('Mật khẩu'), { target: { value: 'demo-sv01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng nhập' }));
+
+    await screen.findByRole('navigation', { name: 'Chính' });
+    expect(headerLinks()).toEqual(['Trường Demo', 'Danh sách lớp', 'Kết quả đăng ký']);
   });
 });

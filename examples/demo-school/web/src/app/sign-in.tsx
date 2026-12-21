@@ -43,7 +43,7 @@ export function useSignOut(): () => void {
   return () => signingOut.mutate();
 }
 
-/** Shows its children to a signed-in student, and the sign-in form to anyone else. */
+/** Shows its children to a signed-in student, and the sign-in page to anyone else. */
 export function RequireSignIn({ children }: { readonly children: ReactNode }) {
   const session = useSession();
   switch (session.status) {
@@ -59,12 +59,24 @@ export function RequireSignIn({ children }: { readonly children: ReactNode }) {
         </div>
       );
     case 'success':
-      return session.data.kind === 'signed-in' ? children : <SignInForm />;
+      return session.data.kind === 'signed-in' ? children : <SignInPage />;
     default: {
       const unhandled: never = session;
       throw new Error(`Unhandled query state ${String(unhandled)}`);
     }
   }
+}
+
+/** The parts in the order a phone shows them, which is also the reading order; the style sheet sets two columns. */
+function SignInPage() {
+  return (
+    <div className="sign-in-page">
+      <SignInForm />
+      <DemoAccounts />
+      <RegistrationRound />
+      <Notices />
+    </div>
+  );
 }
 
 function SignInForm() {
@@ -87,32 +99,35 @@ function SignInForm() {
   return (
     <form className="sign-in" onSubmit={submit} aria-labelledby="sign-in-heading">
       <h1 id="sign-in-heading">Đăng nhập</h1>
-      <p>Đây là trang mô phỏng, sinh viên ở đây không có thật. Đừng nhập tài khoản trường thật của bạn.</p>
-      {signingIn.data === false && <p role="alert">Sai tên đăng nhập hoặc mật khẩu.</p>}
-      {signingIn.status === 'error' && <p role="alert">Không liên lạc được máy chủ của Trường Demo.</p>}
-      <label>
-        Tên đăng nhập
-        <input
-          value={username}
-          onChange={(event) => setUsername(event.target.value)}
-          autoComplete="username"
-          required
-        />
-      </label>
-      <label>
-        Mật khẩu
-        <input
-          type="password"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          autoComplete="current-password"
-          required
-        />
-      </label>
-      <button type="submit" disabled={signingIn.isPending}>
-        Đăng nhập
-      </button>
-      <DemoAccounts />
+      <div className="sign-in-fields">
+        <p className="sign-in-warning">
+          Đây là trang mô phỏng, sinh viên ở đây không có thật. Đừng nhập tài khoản trường thật của bạn.
+        </p>
+        {signingIn.data === false && <p role="alert">Sai tên đăng nhập hoặc mật khẩu.</p>}
+        {signingIn.status === 'error' && <p role="alert">Không liên lạc được máy chủ của Trường Demo.</p>}
+        <label>
+          Tên đăng nhập
+          <input
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            autoComplete="username"
+            required
+          />
+        </label>
+        <label>
+          Mật khẩu
+          <input
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            autoComplete="current-password"
+            required
+          />
+        </label>
+        <button type="submit" disabled={signingIn.isPending}>
+          Đăng nhập
+        </button>
+      </div>
     </form>
   );
 }
@@ -137,6 +152,29 @@ function DemoAccounts() {
           ))}
         </tbody>
       </table>
+    </section>
+  );
+}
+
+function RegistrationRound() {
+  return (
+    <section className="registration-round" aria-labelledby="registration-round-heading">
+      <h2 id="registration-round-heading">Đợt đăng ký mẫu đang mở</h2>
+      <p>Đăng nhập bằng một tài khoản dùng thử để xem danh sách lớp, giữ chỗ và đăng ký.</p>
+    </section>
+  );
+}
+
+function Notices() {
+  return (
+    <section className="notices" aria-labelledby="notices-heading">
+      <h2 id="notices-heading">Thông báo</h2>
+      <ul>
+        <li>Giữ chỗ xong, bạn có 5 phút để xác nhận. Quá 5 phút, chỗ được trả lại cho người khác.</li>
+        <li>Mỗi học phần chỉ chọn một lớp. Các lớp đã chọn không được trùng lịch hay vượt số tín chỉ của đợt.</li>
+        <li>Nhiều người dùng chung các tài khoản dùng thử, nên bạn có thể thấy lớp mà người khác đã chọn.</li>
+        <li>Mỗi lần đăng nhập dùng được 30 phút, sau đó bạn cần đăng nhập lại.</li>
+      </ul>
     </section>
   );
 }

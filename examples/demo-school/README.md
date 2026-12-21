@@ -79,7 +79,7 @@ Server tests call the routes with `inject`.
 | `web/src/pages/registrations/` | The registration result at `/registrations`, with totals |
 | `web/src/pages/profile/` | The student's profile at `/profile` |
 | `web/src/app/seat-counts.ts` | The seats left that Slot Gate streams while the tab is shown |
-| `web/src/app/sign-in.tsx` | The sign-in form, which shows the seeded accounts, and the session |
+| `web/src/app/sign-in.tsx` | The sign-in page, which shows the seeded accounts, and the session |
 | `web/functions/` | The function of Cloudflare Pages that forwards `/api` to the server, so the cookie stays `SameSite=Strict` ([ADR-0020](../../docs/adr/0020-host-the-demo-school-publicly-with-seeded-accounts.md)) |
 | `web/src/app/ticket.ts` | The `getTicket` of the SDK, which keeps a ticket until 30 seconds before it expires |
 | `web/src/app/credit.ts` | The source credit that the footer of every page shows in Vietnamese |
