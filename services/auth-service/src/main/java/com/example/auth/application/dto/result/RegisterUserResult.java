@@ -1,7 +1,10 @@
 package com.example.auth.application.dto.result;
 
-import lombok.NonNull;
+import java.util.Objects;
 
-public record RegisterUserResult (
-    @NonNull String token
-) {}
+public record RegisterUserResult(String token) {
+
+    public RegisterUserResult {
+        Objects.requireNonNull(token, "token");
+    }
+}

@@ -75,13 +75,10 @@ public class LoginUserService implements LoginUserUseCase {
      *
      * @param command the login command to validate
      * @throws BusinessException with code {@link AuthBusinessErrorCode#INVALID_LOGIN_COMMAND}
-     * if the command is null or contains invalid data
+     * if the email or the password is blank
      */
-    // TODO: Separate concern of responsibilities
     private void validateCommand(LoginUserCommand command) {
-        if (command == null
-                || command.email() == null || command.email().isBlank()
-                || command.password() == null || command.password().isBlank()) {
+        if (command.email().isBlank() || command.password().isBlank()) {
             throw new BusinessException(
                 AuthBusinessErrorCode.INVALID_LOGIN_COMMAND
             );

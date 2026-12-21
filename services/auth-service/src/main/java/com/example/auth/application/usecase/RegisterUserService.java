@@ -118,21 +118,10 @@ public class RegisterUserService implements RegisterUserUseCase {
      *
      * @param command the registration request to validate
      * @throws BusinessException with code {@link AuthBusinessErrorCode#INVALID_REGISTER_COMMAND}
-     * if the request is null or contains invalid data
+     * if the email or the password is blank
      */
-    // TODO: Tách lại trách nhiệm validation
     private void validateCommand(RegisterUserCommand command) {
-        if (command == null) {
-            throw new BusinessException(
-                AuthBusinessErrorCode.INVALID_REGISTER_COMMAND
-            );
-        }
-        if (command.email() == null || command.email().isBlank()) {
-            throw new BusinessException(
-                AuthBusinessErrorCode.INVALID_REGISTER_COMMAND
-            );
-        }
-        if (command.password() == null || command.password().isBlank()) {
+        if (command.email().isBlank() || command.password().isBlank()) {
             throw new BusinessException(
                 AuthBusinessErrorCode.INVALID_REGISTER_COMMAND
             );

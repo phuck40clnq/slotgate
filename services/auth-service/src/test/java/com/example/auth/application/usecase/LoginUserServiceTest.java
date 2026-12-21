@@ -67,13 +67,6 @@ class LoginUserServiceTest {
             .hasFieldOrPropertyWithValue("errorCode", AuthBusinessErrorCode.INVALID_CREDENTIALS);
     }
 
-    @Test
-    void rejectsAMissingCommand() {
-        assertThatThrownBy(() -> service.login(null))
-            .isInstanceOf(BusinessException.class)
-            .hasFieldOrPropertyWithValue("errorCode", AuthBusinessErrorCode.INVALID_LOGIN_COMMAND);
-    }
-
     @ParameterizedTest
     @MethodSource("blankEmailOrPassword")
     void rejectsABlankEmailOrPassword(String email, String password) {
