@@ -5,6 +5,13 @@ spring:
   application.name: ${SERVICE_NAME:gateway-service}
 
   cloud:
+    # The local profile replaces both. Only it knows user-service and test-service, whose routes answer 503 elsewhere.
+    discovery.client.simple.instances:
+      auth-service:
+        - uri: ${AUTH_SERVICE_URL}
+      seat-inventory-service:
+        - uri: ${SEAT_INVENTORY_SERVICE_URL}
+
     gateway:
       routes:
         - id: auth-service

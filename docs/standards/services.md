@@ -56,7 +56,7 @@ What every Slot Gate service provides in any language, so that all services are 
 
 | ID | Rule | Check |
 |---|---|---|
-| SVC-13 | A service with state MUST own one PostgreSQL database and one role, both named `slotgate_<name>`, created in `infrastructure/postgres/create-service-databases.sql`. Another datastore needs an ADR. | Review |
+| SVC-13 | A service with state MUST own one PostgreSQL database and one role, both named `slotgate_<name>`, created in `infrastructure/postgres/create-service-databases.sql`. A database at a hosting provider MAY keep the name the provider gives it, but MUST still belong to one service with a role named `slotgate_<name>`. Another datastore needs an ADR. | Review |
 | SVC-14 | A schema change MUST be a versioned migration applied at start-up; generating the schema from code MUST NOT be used outside `local`. | Review |
 | SVC-15 | A merged migration MUST NOT change, and a migration that writes data MUST be tested against a database that already holds rows. | Test |
 

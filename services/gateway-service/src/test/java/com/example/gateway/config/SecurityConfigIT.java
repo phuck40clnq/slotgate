@@ -29,8 +29,6 @@ import com.example.gateway.support.TokenIssuer;
 class SecurityConfigIT {
 
     private static final String SECTIONS_PATH = "/api/seat-inventory/sections";
-    private static final String SEAT_INVENTORY_URI_PROPERTY =
-        "spring.cloud.discovery.client.simple.instances.seat-inventory-service[0].uri";
 
     private static final DownstreamEcho SEAT_INVENTORY = DownstreamEcho.start(HeaderConstants.X_INTERNAL_User_Id);
     private static final TokenIssuer ISSUER = TokenIssuer.start();
@@ -40,7 +38,7 @@ class SecurityConfigIT {
     @DynamicPropertySource
     static void routeSeatInventoryToDownstreamEcho(DynamicPropertyRegistry registry) {
         registry.add("OAUTH_JWK_SET_URI", ISSUER::keySetUrl);
-        registry.add(SEAT_INVENTORY_URI_PROPERTY, SEAT_INVENTORY::url);
+        registry.add("SEAT_INVENTORY_SERVICE_URL", SEAT_INVENTORY::url);
     }
 
     @AfterAll

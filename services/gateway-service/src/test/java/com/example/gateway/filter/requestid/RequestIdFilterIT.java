@@ -40,7 +40,7 @@ class RequestIdFilterIT {
     @DynamicPropertySource
     static void routeServices(DynamicPropertyRegistry registry) {
         registry.add("spring.cloud.discovery.client.simple.instances.test-service[0].uri", DOWNSTREAM::url);
-        registry.add("spring.cloud.discovery.client.simple.instances.auth-service[0].uri", () -> STOPPED_SERVICE_URL);
+        registry.add("AUTH_SERVICE_URL", () -> STOPPED_SERVICE_URL);
     }
 
     @AfterAll

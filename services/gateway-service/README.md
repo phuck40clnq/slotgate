@@ -30,6 +30,7 @@ CORE-12 makes the gateway the only public entry, so token checks, identity, cros
 | `SERVICE_NAME` | Name in logs; defaults to `gateway-service` |
 | `PORT` | HTTP port; defaults to `8080` |
 | `SPRING_PROFILES_ACTIVE` | `local` sends each route to the fixed local port of its service |
+| `AUTH_SERVICE_URL`, `SEAT_INVENTORY_SERVICE_URL` | Address of each service as `https://host[:port]`; plain `http` stops the gateway at start-up, except on `localhost`. Required outside `local`, where the routes of `user-service` and `test-service` answer `503` |
 | `OAUTH_JWK_SET_URI` | Key set of `auth-service`, such as `http://localhost:8082/oauth2/jwks` |
 | `GATEWAY_SECRET` | The secret that every service behind the gateway checks; at least 32 characters, required outside `local`, whose default is public |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated origins, each `scheme://host[:port]` without a path or `*`; defaults to `http://localhost:3000`. A value of another form stops the gateway at start-up |
@@ -60,11 +61,11 @@ The integration tests start the gateway on a random port, with stand-ins for `au
 
 `ServerPortIT` starts the gateway without a web server or the `local` profile, and checks that it takes its port from `PORT`.
 
-`CorsPropertiesTest`, a unit test, checks which values of `CORS_ALLOWED_ORIGINS` the gateway accepts.
+`CorsPropertiesTest` and `ServiceAddressConfigTest`, unit tests, check which values of `CORS_ALLOWED_ORIGINS` and which service addresses the gateway accepts.
 
 ## Details
 
-- Routes: `src/main/resources/application.yml`, and the local ports in `application-local.yml`
+- Routes and the addresses behind them: `src/main/resources/application.yml`, and the local ports in `application-local.yml`
 - Public and refused paths: `config/SecurityConfig.java`
 - Identity header: `filter/identity/IdentityPropagationFilter.java`
 - Secret of the gateway: `filter/gatewaysecret/GatewaySecretFilter.java`
