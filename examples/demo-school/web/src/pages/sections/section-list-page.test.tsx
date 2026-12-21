@@ -39,7 +39,7 @@ describe('SectionListPage', () => {
     ).toBeDefined();
   });
 
-  it('writes each weekly meeting of a section that meets more than once a week', async () => {
+  it('writes each weekly meeting of a section on a line of its own', async () => {
     const client = aClientWithoutHolds();
     client.listsSections(sectionList(aSection({ code: 'SIM201 1', title: 'Cơ sở dữ liệu' })));
     const schoolServer = new FakeSchoolServer();
@@ -55,9 +55,8 @@ describe('SectionListPage', () => {
 
     renderPage(<SectionListPage />, { client, schoolServer });
 
-    expect(
-      await screen.findByRole('row', { name: /^SIM201 1 .* Thứ 3, tiết 1–3, P201; Thứ 5, tiết 1–2, P201 / }),
-    ).toBeDefined();
+    const cell = await screen.findByRole('cell', { name: /^Thứ 3/ });
+    expect(cell.textContent).toBe('Thứ 3, tiết 1–3, P201\nThứ 5, tiết 1–2, P201');
   });
 
   it('shows dashes for the school data of a section that the catalog of the school does not hold', async () => {
@@ -116,6 +115,20 @@ describe('SectionListPage', () => {
     expect(
       await screen.findByRole('row', { name: 'SIM102 1 Cấu trúc dữ liệu — — — — Hết chỗ 60 Giữ chỗ' }),
     ).toBeDefined();
+  });
+
+  it.each([
+    [6, '6', 'seats'],
+    [5, '5', 'seats seats-few'],
+    [1, '1', 'seats seats-few'],
+    [0, 'Hết chỗ', 'seats seats-none'],
+  ])('writes %i seats left as "%s", in the colour of that many', async (seatsLeft, text, className) => {
+    const client = aClientWithoutHolds();
+    client.listsSections(sectionList(aSection({ seatsLeft })));
+
+    renderPage(<SectionListPage />, { client });
+
+    expect((await screen.findByText(text)).className).toBe(className);
   });
 
   it('says so when no section is open', async () => {

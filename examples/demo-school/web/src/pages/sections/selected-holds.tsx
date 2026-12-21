@@ -1,6 +1,7 @@
 import type { SlotGateClient, StudentHold } from '@slotgate/sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
+import { CardTable, type Column } from '../../app/card-table.tsx';
 import { formatSecondsLeft, useSecondsLeft } from '../../app/countdown.ts';
 import { describeFailure, FailureNotice, isApiError } from '../../app/failure-notice.tsx';
 import { studentHoldsKey } from '../../app/query-keys.ts';
@@ -45,6 +46,7 @@ export function SelectedHolds() {
                 <SelectedTable holds={chosen} />
                 <button
                   type="button"
+                  className="confirm"
                   disabled={held.length === 0 || confirming.isPending}
                   onClick={() => confirming.mutate(held)}
                 >
@@ -103,54 +105,42 @@ function inExpiryOrder(holds: readonly StudentHold[]): readonly StudentHold[] {
   return [...held, ...holds.filter((hold) => hold.status === 'CONFIRMED')];
 }
 
+/** A chosen section, and whether its seat is the one among several that expires first. */
+interface ChosenRow {
+  readonly hold: StudentHold;
+  readonly soonest: boolean;
+}
+
+const chosenColumns: readonly Column<ChosenRow>[] = [
+  { heading: 'Mã lớp', className: 'code', cell: ({ hold }) => hold.sectionCode },
+  { heading: 'Tên học phần', cell: ({ hold }) => hold.sectionTitle },
+  { heading: 'Trạng thái', cell: describeStatus },
+  {
+    heading: 'Còn lại',
+    cell: ({ hold }) => (hold.status === 'HELD' ? <Countdown expiresAt={hold.expiresAt} /> : undefined),
+  },
+];
+
 function SelectedTable({ holds }: { readonly holds: readonly StudentHold[] }) {
   // Among several held seats the first row expires soonest; with one, there is nothing to compare.
   const marksSoonest = holds.filter((hold) => hold.status === 'HELD').length > 1;
   return (
-    <table className="section-table">
-      <caption>Lớp đang giữ chỗ xếp trước, lớp sắp hết hạn nhất ở trên cùng</caption>
-      <thead>
-        <tr>
-          <th scope="col">Mã lớp</th>
-          <th scope="col">Tên học phần</th>
-          <th scope="col">Trạng thái</th>
-          <th scope="col">Còn lại</th>
-        </tr>
-      </thead>
-      <tbody>
-        {holds.map((hold, index) => {
-          const soonest = marksSoonest && index === 0;
-          return (
-            <tr key={hold.holdId} className={soonest ? 'hold-soonest' : undefined}>
-              <td>{hold.sectionCode}</td>
-              <td>{hold.sectionTitle}</td>
-              <HoldStatusCells hold={hold} soonest={soonest} />
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <CardTable
+      caption="Lớp đang giữ chỗ xếp trước, lớp sắp hết hạn nhất ở trên cùng"
+      columns={chosenColumns}
+      rows={holds.map((hold, index) => ({ hold, soonest: marksSoonest && index === 0 }))}
+      rowKey={({ hold }) => hold.holdId}
+      rowClassName={({ soonest }) => (soonest ? 'hold-soonest' : undefined)}
+    />
   );
 }
 
-function HoldStatusCells({ hold, soonest }: { readonly hold: StudentHold; readonly soonest: boolean }) {
+function describeStatus({ hold, soonest }: ChosenRow): string {
   switch (hold.status) {
     case 'HELD':
-      return (
-        <>
-          <td>{soonest ? 'Đang giữ, hết hạn sớm nhất' : 'Đang giữ'}</td>
-          <td>
-            <Countdown expiresAt={hold.expiresAt} />
-          </td>
-        </>
-      );
+      return soonest ? 'Đang giữ, hết hạn sớm nhất' : 'Đang giữ';
     case 'CONFIRMED':
-      return (
-        <>
-          <td>Đã đăng ký</td>
-          <td />
-        </>
-      );
+      return 'Đã đăng ký';
     default: {
       const unhandled: never = hold.status;
       throw new Error(`Unhandled hold status ${String(unhandled)}`);
