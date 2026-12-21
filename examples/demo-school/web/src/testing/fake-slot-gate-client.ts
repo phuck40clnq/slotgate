@@ -13,7 +13,10 @@ type Answer<T> = { readonly value: T | Promise<T> } | { readonly error: Error } 
 export class FakeSlotGateClient implements SlotGateClient {
   readonly reservedSections: string[] = [];
   readonly confirmedHolds: string[] = [];
+  /** How many streams of seats left the pages keep open now. */
+  openSeatStreams = 0;
   readonly #sectionAnswers: Answer<SectionList>[] = [];
+  readonly #seatStreams: ReadableStream<SeatCountsEvent>[] = [];
   readonly #holdAnswers: Answer<SeatHold>[] = [];
   readonly #confirmAnswers: Answer<SeatHold>[] = [];
   readonly #studentHoldAnswers: Answer<StudentHoldList>[] = [];
@@ -39,6 +42,13 @@ export class FakeSlotGateClient implements SlotGateClient {
 
   failsToHoldWith(error: Error): void {
     this.#holdAnswers.push({ error });
+  }
+
+  /** Queues a stream of seats left, to which a test writes events, and which it closes or aborts. */
+  opensSeatStream(): WritableStreamDefaultWriter<SeatCountsEvent> {
+    const { readable, writable } = new TransformStream<SeatCountsEvent, SeatCountsEvent>();
+    this.#seatStreams.push(readable);
+    return writable.getWriter();
   }
 
   holdStaysPending(): void {
@@ -78,9 +88,24 @@ export class FakeSlotGateClient implements SlotGateClient {
     return settle(this.#sectionAnswers.shift());
   }
 
-  /** A stream that stays open without an event, since no page reads it. */
-  streamSeatCounts(_options?: RequestOptions): AsyncIterable<SeatCountsEvent> {
-    return { [Symbol.asyncIterator]: () => ({ next: () => new Promise(() => {}) }) };
+  /** Gives the events of the next stream queued; without one, a stream that stays open without an event. */
+  async *streamSeatCounts({ signal }: RequestOptions = {}): AsyncGenerator<SeatCountsEvent> {
+    const events = (this.#seatStreams.shift() ?? new ReadableStream<SeatCountsEvent>()).getReader();
+    const aborted = new Promise<never>((_resolve, reject) => {
+      signal?.addEventListener('abort', () => reject(signal.reason));
+    });
+    this.openSeatStreams += 1;
+    try {
+      for (;;) {
+        const { done, value } = await Promise.race([events.read(), aborted]);
+        if (done) {
+          return;
+        }
+        yield value;
+      }
+    } finally {
+      this.openSeatStreams -= 1;
+    }
   }
 
   reserveSeat(sectionId: string, _options?: RequestOptions): Promise<SeatHold> {
