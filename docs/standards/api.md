@@ -54,6 +54,7 @@ How the HTTP APIs of Slot Gate are designed and described, for anyone who writes
 | `401` | The caller has no valid identity |
 | `403` | The caller has an identity but no right to the operation |
 | `404` | The resource does not exist, or is not visible to the caller |
+| `405` | The path exists but does not accept the method, as in `DELETE` on a path that serves only `GET` and `POST` |
 | `409` | The request conflicts with the current state, as in `SECTION_FULL` |
 | `500` | An unexpected failure the caller cannot fix |
 | `503` | A dependency is unavailable, or the service is at a limit it sets itself, and the caller MAY retry later |
