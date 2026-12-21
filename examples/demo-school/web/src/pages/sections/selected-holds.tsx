@@ -5,7 +5,7 @@ import { CardTable, type Column } from '../../app/card-table.tsx';
 import { useCatalog } from '../../app/catalog.ts';
 import { formatSecondsLeft, useSecondsLeft } from '../../app/countdown.ts';
 import { describeFailure, FailureNotice, isApiError } from '../../app/failure-notice.tsx';
-import { studentHoldsKey } from '../../app/query-keys.ts';
+import { sectionsKey, studentHoldsKey } from '../../app/query-keys.ts';
 import { chosenCredits } from '../../app/registration-rules.ts';
 import { useSlotGate } from '../../app/slot-gate.tsx';
 import { useStudentHolds } from '../../app/student-holds.ts';
@@ -14,6 +14,8 @@ import { useStudentHolds } from '../../app/student-holds.ts';
 interface ConfirmOutcome {
   readonly hold: StudentHold;
   readonly message: string;
+  /** Whether the student no longer holds the seat, so that the section has it to offer again. */
+  readonly isSeatLost: boolean;
 }
 
 /** The sections the student has chosen, with one button that confirms every seat still held. */
@@ -74,17 +76,24 @@ function useConfirmHolds() {
     // Each seat is confirmed on its own, so one that fails leaves the others registered. Confirming again returns the
     // confirmed hold, so pressing the button again is a safe retry of the seats still held.
     mutationFn: (held: readonly StudentHold[]) => Promise.all(held.map((hold) => confirmHold(client, hold))),
-    // Registered seats change their status, and expired ones leave the list.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: studentHoldsKey }),
+    onSuccess: async (outcomes) => {
+      // The page took a lost seat off its section, which may show no seats left although it has one again.
+      if (outcomes.some(({ isSeatLost }) => isSeatLost)) {
+        await queryClient.invalidateQueries({ queryKey: sectionsKey });
+      }
+      // Registered seats change their status, and expired ones leave the list.
+      await queryClient.invalidateQueries({ queryKey: studentHoldsKey });
+    },
   });
 }
 
 async function confirmHold(client: SlotGateClient, hold: StudentHold): Promise<ConfirmOutcome> {
   try {
     await client.confirmSeatHold(hold.sectionId, hold.holdId);
-    return { hold, message: 'Đã đăng ký.' };
+    return { hold, message: 'Đã đăng ký.', isSeatLost: false };
   } catch (error) {
-    return { hold, message: describeConfirmFailure(error) };
+    const isSeatLost = isApiError(error, 'HOLD_EXPIRED') || isApiError(error, 'HOLD_NOT_FOUND');
+    return { hold, message: describeConfirmFailure(error), isSeatLost };
   }
 }
 
