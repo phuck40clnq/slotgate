@@ -1,9 +1,10 @@
 import { describe, expect, it, onTestFinished } from 'vitest';
-import { createSlotGateClient } from './client.ts';
+import { createSlotGateClient, type SeatCountsEvent, type SlotGateClient } from './client.ts';
 import { SlotGateApiError, SlotGateTransportError } from './errors.ts';
 import {
   type CannedResponse,
   endingWith,
+  eventStream,
   type FakeGateway,
   json,
   startFakeGateway,
@@ -13,6 +14,7 @@ import {
 import {
   aConfirmedSeatHold,
   anErrorBody,
+  aSeatCountsEvent,
   aSeatHold,
   aSectionList,
   aStudentHoldList,
@@ -196,6 +198,103 @@ describe('reserveSeat', () => {
     const holding = client.reserveSeat(sectionId);
 
     await expect(holding).rejects.toMatchObject({ status: 409, code: 'SECTION_FULL' });
+  });
+});
+
+describe('streamSeatCounts', () => {
+  /** An event with the seats left in one section, as Slot Gate writes it. */
+  const seatCounts = (seatsLeft: number) =>
+    `event: seat-counts\ndata: ${JSON.stringify(aSeatCountsEvent(seatsLeft))}\n\n`;
+
+  async function eventsOf(client: SlotGateClient): Promise<SeatCountsEvent[]> {
+    const events: SeatCountsEvent[] = [];
+    for await (const event of client.streamSeatCounts()) {
+      events.push(event);
+    }
+    return events;
+  }
+
+  it('gives each event in turn and ends when Slot Gate ends the stream', async () => {
+    const gateway = await gatewayAnswering(eventStream(`${seatCounts(42)}: keep-alive\n\n${seatCounts(41)}`));
+    const client = createSlotGateClient({ baseUrl: gateway.baseUrl, getTicket });
+
+    expect(await eventsOf(client)).toEqual([aSeatCountsEvent(42), aSeatCountsEvent(41)]);
+  });
+
+  it('asks the gateway for an event stream with the ticket', async () => {
+    const gateway = await gatewayAnswering(eventStream(seatCounts(42)));
+    const client = createSlotGateClient({ baseUrl: gateway.baseUrl, getTicket });
+
+    await eventsOf(client);
+
+    expect(gateway.requests).toMatchObject([
+      {
+        method: 'GET',
+        path: '/api/seat-inventory/seat-counts',
+        headers: { accept: 'text/event-stream', authorization: 'Bearer ticket-1' },
+      },
+    ]);
+  });
+
+  it('ignores an event with a name it does not know', async () => {
+    const gateway = await gatewayAnswering(eventStream(`event: other\ndata: not JSON\n\n${seatCounts(41)}`));
+    const client = createSlotGateClient({ baseUrl: gateway.baseUrl, getTicket });
+
+    expect(await eventsOf(client)).toEqual([aSeatCountsEvent(41)]);
+  });
+
+  it('rejects with the code of a stream above the limit', async () => {
+    const gateway = await gatewayAnswering(json(503, anErrorBody('SEAT_STREAM_LIMIT_REACHED')));
+    const client = createSlotGateClient({ baseUrl: gateway.baseUrl, getTicket });
+
+    await expect(eventsOf(client)).rejects.toMatchObject({ status: 503, code: 'SEAT_STREAM_LIMIT_REACHED' });
+  });
+
+  it.each([
+    ['an answer that is not an event stream', json(200, aSectionList())],
+    ['an event without JSON', eventStream('event: seat-counts\ndata: {\n\n')],
+  ])('rejects %s as unreadable', async (_case, answer) => {
+    const gateway = await gatewayAnswering(answer);
+    const client = createSlotGateClient({ baseUrl: gateway.baseUrl, getTicket });
+
+    const reading = eventsOf(client);
+
+    await expect(reading).rejects.toBeInstanceOf(SlotGateTransportError);
+    await expect(reading).rejects.toMatchObject({ code: 'SDK_UNREADABLE_RESPONSE', status: 200 });
+  });
+
+  it('closes the connection of an answer that is not an event stream', async () => {
+    const gateway = await gatewayAnswering(endingWith('stalled', json(200, aSectionList())));
+    const client = createSlotGateClient({ baseUrl: gateway.baseUrl, getTicket });
+
+    await expect(eventsOf(client)).rejects.toMatchObject({ code: 'SDK_UNREADABLE_RESPONSE' });
+
+    await expect(gateway.stalledConnectionClosed).resolves.toBeUndefined();
+  });
+
+  it('gives the events before the connection breaks, then rejects as a network failure', async () => {
+    // The gateway cuts a body in the middle, which here is between the two events.
+    const gateway = await gatewayAnswering(
+      endingWith('connection-cut', eventStream(`${seatCounts(42)}${seatCounts(41)}`)),
+    );
+    const client = createSlotGateClient({ baseUrl: gateway.baseUrl, getTicket });
+    const events = client.streamSeatCounts()[Symbol.asyncIterator]();
+
+    expect(await events.next()).toEqual({ done: false, value: aSeatCountsEvent(42) });
+    await expect(events.next()).rejects.toMatchObject({ code: 'SDK_NETWORK_FAILURE', status: 200 });
+  });
+
+  it('rejects with the reason of an aborted signal while the stream is open', async () => {
+    const gateway = await gatewayAnswering(endingWith('stalled', eventStream(`${seatCounts(42)}${seatCounts(41)}`)));
+    const client = createSlotGateClient({ baseUrl: gateway.baseUrl, getTicket });
+    const controller = new AbortController();
+    const events = client.streamSeatCounts({ signal: controller.signal })[Symbol.asyncIterator]();
+    await events.next();
+
+    const next = events.next();
+    controller.abort();
+
+    await expect(next).rejects.toMatchObject({ name: 'AbortError' });
   });
 });
 

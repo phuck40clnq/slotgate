@@ -1,4 +1,11 @@
-import type { RequestOptions, SeatHold, SectionList, SlotGateClient, StudentHoldList } from '@slotgate/sdk';
+import type {
+  RequestOptions,
+  SeatCountsEvent,
+  SeatHold,
+  SectionList,
+  SlotGateClient,
+  StudentHoldList,
+} from '@slotgate/sdk';
 
 type Answer<T> = { readonly value: T | Promise<T> } | { readonly error: Error } | 'pending';
 
@@ -69,6 +76,11 @@ export class FakeSlotGateClient implements SlotGateClient {
 
   listSections(_options?: RequestOptions): Promise<SectionList> {
     return settle(this.#sectionAnswers.shift());
+  }
+
+  /** A stream that stays open without an event, since no page reads it. */
+  streamSeatCounts(_options?: RequestOptions): AsyncIterable<SeatCountsEvent> {
+    return { [Symbol.asyncIterator]: () => ({ next: () => new Promise(() => {}) }) };
   }
 
   reserveSeat(sectionId: string, _options?: RequestOptions): Promise<SeatHold> {

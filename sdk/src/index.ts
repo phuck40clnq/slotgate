@@ -1,5 +1,6 @@
 export {
   createSlotGateClient,
+  type SeatCountsEvent,
   type SeatHold,
   type Section,
   type SectionList,

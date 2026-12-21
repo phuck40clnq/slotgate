@@ -13,9 +13,15 @@ ADR-0009 decides that each school builds its own pages and calls the gateway fro
 | Call | Gateway path | Contract operation |
 |---|---|---|
 | `listSections()` | `GET /api/seat-inventory/sections` | `listSections` in the [seat inventory contract](../contracts/openapi/seat-inventory/seat-inventory.openapi.yaml) |
+| `streamSeatCounts()` | `GET /api/seat-inventory/seat-counts` | `streamSeatCounts` in the same contract |
 | `reserveSeat(sectionId)` | `POST /api/seat-inventory/sections/{sectionId}/holds` | `reserveSeat` in the same contract |
 | `confirmSeatHold(sectionId, holdId)` | `POST /api/seat-inventory/sections/{sectionId}/holds/{holdId}/confirmation` | `confirmSeatHold` in the same contract |
 | `listStudentHolds()` | `GET /api/seat-inventory/me/holds` | `listStudentHolds` in the same contract |
+
+`streamSeatCounts()` opens one stream of server-sent events and gives each event to a `for await` loop, which ends when Slot Gate ends the stream. A stream that stays silent for 45 seconds counts as a network failure. A page that follows the seats left does two things:
+
+- It opens the next stream after a random wait of a few seconds, and none after `SEAT_STREAM_LIMIT_REACHED`.
+- It aborts its stream through `signal` while it is hidden. Over HTTP/1.1, a browser opens at most [6 connections to one domain across all tabs](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events), and streams in hidden tabs would block every other call.
 
 `serverNow()` makes no call. It estimates the time of Slot Gate from the `Date` header of the last answer from behind the gateway. A countdown to `expiresAt` then does not depend on the clock of the browser. The browser reads `Date` only when the gateway exposes it through cross-origin resource sharing (CORS).
 
