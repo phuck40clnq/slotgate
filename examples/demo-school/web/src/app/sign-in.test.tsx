@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { FakeSchoolServer } from '../testing/fake-school-server.ts';
 import { FakeSlotGateClient } from '../testing/fake-slot-gate-client.ts';
@@ -26,6 +26,25 @@ describe('RequireSignIn', () => {
     renderBehindSignIn(new FakeSchoolServer(false));
 
     expect(await screen.findByRole('heading', { name: 'Đăng nhập' })).toBeDefined();
+  });
+
+  it('warns against typing a real account before the fields that ask for one', async () => {
+    renderBehindSignIn(new FakeSchoolServer(false));
+
+    const warning = await screen.findByText(/Đừng nhập tài khoản trường thật của bạn\./);
+
+    const fieldsAfterIt = screen
+      .getAllByLabelText(/Tên đăng nhập|Mật khẩu/)
+      .filter((field) => warning.compareDocumentPosition(field) === Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(fieldsAfterIt).toHaveLength(2);
+  });
+
+  it('shows the seeded accounts', async () => {
+    renderBehindSignIn(new FakeSchoolServer(false));
+
+    const accounts = await screen.findByRole('region', { name: 'Tài khoản dùng thử' });
+
+    expect(within(accounts).getByRole('row', { name: 'sv01 demo-sv01' })).toBeDefined();
   });
 
   it('shows the page once a seeded student signs in', async () => {
