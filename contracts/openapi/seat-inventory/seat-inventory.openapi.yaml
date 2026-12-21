@@ -3,9 +3,9 @@ info:
   title: Seat Inventory API
   version: 1.0.0
   description: >
-    Sections, their seats, and the registrations of students in them. Students reach it through the gateway only,
-    at `/api/seat-inventory` instead of `/api/v1/seat-inventory`, so their operations also list the errors that the
-    gateway answers itself.
+    Sections, their seats, and the registrations of students in them. Students and school administrators reach it
+    through the gateway only, at `/api/seat-inventory` instead of `/api/v1/seat-inventory`, so their operations also
+    list the errors that the gateway answers itself.
 
 paths:
   /api/v1/seat-inventory/sections:
@@ -524,8 +524,205 @@ paths:
         "504":
           $ref: "#/components/responses/GatewayTimeout"
 
+  /api/v1/seat-inventory/terms/{termId}/section-imports:
+    post:
+      operationId: importSections
+      summary: Open or change the sections of a term from a CSV file
+      description: >
+        A row whose code is new in the term opens a section; a row with a known code changes that section. A section
+        that the file leaves out stays as it is. The file is checked whole and applied in one transaction, or not at
+        all. While a round of the term is open, rows may open sections and change titles and capacities, but not the
+        course code, the credits or the allowed groups of a section: a registered student keeps the course they
+        chose, and every student of a round is decided under the same rules. Seats added go to the next submissions.
+        Repeating the request, also as a retry after a lost response, changes nothing more; concurrent imports into
+        one term are applied one after the other.
+      security:
+        - schoolAdministrator: []
+      parameters:
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+        - $ref: "#/components/parameters/ImportTermId"
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema:
+              type: string
+              maxLength: 5000000
+              description: >
+                UTF-8 rows as in RFC 4180 under the header `code,title,courseCode,credits,capacity,allowedGroups`, at
+                most 10,000 of them. Assumption: no school opens more sections in a term. `code` has 1 to 32
+                characters and is in the file once; `title` has 1 to 200 characters; `courseCode`, the code of the
+                course that the section teaches, has 1 to 32. `credits` is a whole number from 0 to 30. Assumption: no
+                section counts for more. `capacity` is at least 1. `allowedGroups` holds at most 20 group codes of the
+                student lists, separated by `;`; when it is empty, the section is open to every student.
+            example: |
+              code,title,courseCode,credits,capacity,allowedGroups
+              SIM101 1,Introduction to Programming,SIM101,3,60,
+              SIM101 L1,"Introduction to Programming, laboratory",SIM101,0,30,CS;IT
+      responses:
+        "200":
+          description: File applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SectionImportResponse"
+        "400":
+          $ref: "#/components/responses/InvalidImport"
+        "401":
+          $ref: "#/components/responses/AdministratorUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdministratorForbidden"
+        "404":
+          $ref: "#/components/responses/TermNotFound"
+        "409":
+          description: >
+            A round of the term is open, and the file changes the course code, the credits or the allowed groups of a
+            section (`TERM_HAS_OPEN_ROUND`); or a capacity is below the seats already taken in its section
+            (`CAPACITY_BELOW_SEATS_TAKEN`). The message names the codes of the first 10 such sections.
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /api/v1/seat-inventory/terms/{termId}/section-set-imports:
+    post:
+      operationId: importSectionSets
+      summary: Replace the section sets of a term from a CSV file
+      description: >
+        The file replaces every set of the term, so a set that it leaves out no longer exists; a file with only the
+        header removes them all. Whether the sections of a set go together or exclude each other comes from the
+        round's configuration version, by set code (ADR-0015). The file is checked whole and applied in one
+        transaction, or not at all, and never while a round of the term is open. Repeating the request, also as a
+        retry after a lost response, changes nothing more; of concurrent imports into one term, the last one applied
+        wins.
+      security:
+        - schoolAdministrator: []
+      parameters:
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+        - $ref: "#/components/parameters/ImportTermId"
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema:
+              type: string
+              maxLength: 5000000
+              description: >
+                UTF-8 rows as in RFC 4180 under the header `setCode,sectionCode`, at most 50,000 of them, one per
+                section of a set. Assumption: a section is in fewer than five sets. `setCode` has 1 to 32 characters.
+                `sectionCode` names a section of the term, once per set; a section may be in several sets.
+            example: |
+              setCode,sectionCode
+              SIM101-SECTIONS,SIM101 1
+              SIM101-SECTIONS,SIM101 2
+              SIM101-1-CLASSES,SIM101 1
+              SIM101-1-CLASSES,SIM101 L1
+      responses:
+        "200":
+          description: File applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SectionSetImportResponse"
+        "400":
+          $ref: "#/components/responses/InvalidImport"
+        "401":
+          $ref: "#/components/responses/AdministratorUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdministratorForbidden"
+        "404":
+          $ref: "#/components/responses/TermNotFound"
+        "409":
+          description: A round of the term is open (`TERM_HAS_OPEN_ROUND`)
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /api/v1/seat-inventory/terms/{termId}/default-registration-imports:
+    post:
+      operationId: importDefaultRegistrations
+      summary: Register students in sections of a term in advance, from a CSV file
+      description: >
+        Registers each student of the file in the section beside them, and claims the seats as a submission does,
+        never past a capacity (CORE-01). It works before the first round of the term and between two rounds, never
+        while one is open. The school decides these registrations, so no credit cap, set, allowed group or student
+        list is checked; the credit cap and the sets of later submissions count them. The file is checked whole and
+        applied in one transaction, or not at all. A student already registered in a section keeps that registration,
+        so repeating the request, also concurrently or as a retry after a lost response, registers nobody twice. A
+        school with more rows sends several files.
+      security:
+        - schoolAdministrator: []
+      parameters:
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+        - $ref: "#/components/parameters/ImportTermId"
+      requestBody:
+        required: true
+        content:
+          text/csv:
+            schema:
+              type: string
+              maxLength: 5000000
+              description: >
+                UTF-8 rows as in RFC 4180 under the header `studentId,sectionCode`, at most 50,000 of them, each pair
+                once. Assumption: one request can apply that many. `studentId` is the UUID of the student ticket,
+                never a name or a student code (CORE-07). `sectionCode` names a section of the term.
+            example: |
+              studentId,sectionCode
+              7f1c2a4e-3b5d-4e6f-8a9b-0c1d2e3f4a5b,SIM101 1
+              9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d,SIM101 1
+      responses:
+        "200":
+          description: File applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DefaultRegistrationImportResponse"
+        "400":
+          $ref: "#/components/responses/InvalidImport"
+        "401":
+          $ref: "#/components/responses/AdministratorUnauthorized"
+        "403":
+          $ref: "#/components/responses/AdministratorForbidden"
+        "404":
+          $ref: "#/components/responses/TermNotFound"
+        "409":
+          description: >
+            A round of the term is open (`TERM_HAS_OPEN_ROUND`), or a section has fewer seats left than the file needs
+            (`SECTION_FULL`), and the message names the codes of the first 10 such sections
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
 components:
   securitySchemes:
+    schoolAdministrator:
+      $ref: "./../headers/headers.openapi.yaml#/components/securitySchemes/schoolAdministrator"
     studentToken:
       type: http
       scheme: bearer
@@ -589,6 +786,16 @@ components:
         format: uuid
       example: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
 
+    ImportTermId:
+      name: termId
+      in: path
+      required: true
+      description: The ID of the term the file is for, as `tenant-service` created it
+      schema:
+        type: string
+        format: uuid
+      example: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+
     RoundId:
       name: roundId
       in: query
@@ -619,6 +826,40 @@ components:
 
     Unauthorized:
       description: The gateway found no valid student token (`GATEWAY_401`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    InvalidImport:
+      description: >
+        The request breaks this contract, such as a malformed term ID or a body that is not CSV (`INVALID_REQUEST`);
+        the file is longer than the contract allows (`IMPORT_FILE_TOO_LARGE`); or some of its rows are wrong, such as
+        a repeated row or an unknown section code, and the message names the first 10 line numbers without their
+        content (`IMPORT_FILE_INVALID`). Nothing of the file is applied.
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    AdministratorUnauthorized:
+      description: The gateway found no valid administrator token (`GATEWAY_401`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    AdministratorForbidden:
+      description: The token is valid but is not a school administrator's, such as a student ticket (`GATEWAY_403`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    TermNotFound:
+      description: >
+        The school has no term with this ID, or created it moments ago and this service has not learnt of it yet, so
+        the caller may try again shortly (`TERM_NOT_FOUND`)
       content:
         application/json:
           schema:
@@ -721,7 +962,9 @@ components:
           type: string
           minLength: 1
           maxLength: 32
-          description: Unique among all sections
+          description: >
+            Unique in the term of the section or, for a section opened without a term, among such sections of its
+            tenant
           example: "SIM101 1"
         title:
           type: string
@@ -743,6 +986,26 @@ components:
             The capacity minus the seats of held and confirmed holds and of registrations not dropped. A hold that
             expired keeps its seat until the sweep gives it back.
           example: 42
+        termId:
+          type: string
+          format: uuid
+          description: The ID of the term the section was imported into, absent for a section opened without one
+          example: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+        courseCode:
+          type: string
+          minLength: 1
+          maxLength: 32
+          description: The code of the course that the section teaches, absent for a section opened without a term
+          example: "SIM101"
+        credits:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 30
+          description: >
+            The credits that a registration in the section counts towards the credit cap, absent for a section opened
+            without a term. Assumption: no section counts for more than 30.
+          example: 3
 
     SectionsResponse:
       type: object
@@ -794,6 +1057,69 @@ components:
           minimum: 0
           description: The seats left, counted as in `SectionResponse`
           example: 41
+
+    SectionImportResponse:
+      type: object
+      required:
+        - openedCount
+        - changedCount
+        - unchangedCount
+      properties:
+        openedCount:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 10000
+          description: How many sections the file opened
+          example: 118
+        changedCount:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 10000
+          description: How many sections the file changed
+          example: 2
+        unchangedCount:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 10000
+          description: How many sections of the file were already as it describes them
+          example: 0
+
+    SectionSetImportResponse:
+      type: object
+      required:
+        - setCount
+      properties:
+        setCount:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 50000
+          description: How many sets the term has after the import
+          example: 64
+
+    DefaultRegistrationImportResponse:
+      type: object
+      required:
+        - registeredCount
+        - alreadyRegisteredCount
+      properties:
+        registeredCount:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 50000
+          description: How many registrations the file added
+          example: 4790
+        alreadyRegisteredCount:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 50000
+          description: How many rows name a student who was already registered in the section
+          example: 10
 
     SeatHoldResponse:
       type: object

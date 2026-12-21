@@ -205,6 +205,66 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/seat-inventory/terms/{termId}/section-imports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Open or change the sections of a term from a CSV file
+         * @description A row whose code is new in the term opens a section; a row with a known code changes that section. A section that the file leaves out stays as it is. The file is checked whole and applied in one transaction, or not at all. While a round of the term is open, rows may open sections and change titles and capacities, but not the course code, the credits or the allowed groups of a section: a registered student keeps the course they chose, and every student of a round is decided under the same rules. Seats added go to the next submissions. Repeating the request, also as a retry after a lost response, changes nothing more; concurrent imports into one term are applied one after the other.
+         */
+        readonly post: operations["importSections"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/seat-inventory/terms/{termId}/section-set-imports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Replace the section sets of a term from a CSV file
+         * @description The file replaces every set of the term, so a set that it leaves out no longer exists; a file with only the header removes them all. Whether the sections of a set go together or exclude each other comes from the round's configuration version, by set code (ADR-0015). The file is checked whole and applied in one transaction, or not at all, and never while a round of the term is open. Repeating the request, also as a retry after a lost response, changes nothing more; of concurrent imports into one term, the last one applied wins.
+         */
+        readonly post: operations["importSectionSets"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/seat-inventory/terms/{termId}/default-registration-imports": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly get?: never;
+        readonly put?: never;
+        /**
+         * Register students in sections of a term in advance, from a CSV file
+         * @description Registers each student of the file in the section beside them, and claims the seats as a submission does, never past a capacity (CORE-01). It works before the first round of the term and between two rounds, never while one is open. The school decides these registrations, so no credit cap, set, allowed group or student list is checked; the credit cap and the sets of later submissions count them. The file is checked whole and applied in one transaction, or not at all. A student already registered in a section keeps that registration, so repeating the request, also concurrently or as a retry after a lost response, registers nobody twice. A school with more rows sends several files.
+         */
+        readonly post: operations["importDefaultRegistrations"];
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -235,7 +295,7 @@ export interface components {
              */
             readonly sectionId: string;
             /**
-             * @description Unique among all sections
+             * @description Unique in the term of the section or, for a section opened without a term, among such sections of its tenant
              * @example SIM101 1
              */
             readonly code: string;
@@ -256,6 +316,23 @@ export interface components {
              * @example 42
              */
             readonly seatsLeft: number;
+            /**
+             * Format: uuid
+             * @description The ID of the term the section was imported into, absent for a section opened without one
+             * @example a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
+             */
+            readonly termId?: string;
+            /**
+             * @description The code of the course that the section teaches, absent for a section opened without a term
+             * @example SIM101
+             */
+            readonly courseCode?: string;
+            /**
+             * Format: int32
+             * @description The credits that a registration in the section counts towards the credit cap, absent for a section opened without a term. Assumption: no section counts for more than 30.
+             * @example 3
+             */
+            readonly credits?: number;
         };
         readonly SectionsResponse: {
             /**
@@ -298,6 +375,48 @@ export interface components {
              * @example 41
              */
             readonly seatsLeft: number;
+        };
+        readonly SectionImportResponse: {
+            /**
+             * Format: int32
+             * @description How many sections the file opened
+             * @example 118
+             */
+            readonly openedCount: number;
+            /**
+             * Format: int32
+             * @description How many sections the file changed
+             * @example 2
+             */
+            readonly changedCount: number;
+            /**
+             * Format: int32
+             * @description How many sections of the file were already as it describes them
+             * @example 0
+             */
+            readonly unchangedCount: number;
+        };
+        readonly SectionSetImportResponse: {
+            /**
+             * Format: int32
+             * @description How many sets the term has after the import
+             * @example 64
+             */
+            readonly setCount: number;
+        };
+        readonly DefaultRegistrationImportResponse: {
+            /**
+             * Format: int32
+             * @description How many registrations the file added
+             * @example 4790
+             */
+            readonly registeredCount: number;
+            /**
+             * Format: int32
+             * @description How many rows name a student who was already registered in the section
+             * @example 10
+             */
+            readonly alreadyRegisteredCount: number;
         };
         /** @deprecated */
         readonly SeatHoldResponse: {
@@ -619,6 +738,42 @@ export interface components {
                 readonly "application/json": components["schemas"]["ErrorResponse"];
             };
         };
+        /** @description The request breaks this contract, such as a malformed term ID or a body that is not CSV (`INVALID_REQUEST`); the file is longer than the contract allows (`IMPORT_FILE_TOO_LARGE`); or some of its rows are wrong, such as a repeated row or an unknown section code, and the message names the first 10 line numbers without their content (`IMPORT_FILE_INVALID`). Nothing of the file is applied. */
+        readonly InvalidImport: {
+            headers: {
+                readonly [name: string]: unknown;
+            };
+            content: {
+                readonly "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description The gateway found no valid administrator token (`GATEWAY_401`) */
+        readonly AdministratorUnauthorized: {
+            headers: {
+                readonly [name: string]: unknown;
+            };
+            content: {
+                readonly "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description The token is valid but is not a school administrator's, such as a student ticket (`GATEWAY_403`) */
+        readonly AdministratorForbidden: {
+            headers: {
+                readonly [name: string]: unknown;
+            };
+            content: {
+                readonly "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
+        /** @description The school has no term with this ID, or created it moments ago and this service has not learnt of it yet, so the caller may try again shortly (`TERM_NOT_FOUND`) */
+        readonly TermNotFound: {
+            headers: {
+                readonly [name: string]: unknown;
+            };
+            content: {
+                readonly "application/json": components["schemas"]["ErrorResponse"];
+            };
+        };
         /** @description No section has this ID (`SECTION_NOT_FOUND`) */
         readonly SectionNotFound: {
             headers: {
@@ -700,6 +855,11 @@ export interface components {
          * @example a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
          */
         readonly TermId: string;
+        /**
+         * @description The ID of the term the file is for, as `tenant-service` created it
+         * @example a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
+         */
+        readonly ImportTermId: string;
         /**
          * @description The ID of the open round the student drops in, whose configuration decides whether drops are allowed
          * @example 3c9d7e21-5b4f-4a8e-9f60-1d2e3f4a5b6c
@@ -1241,6 +1401,182 @@ export interface operations {
             };
             readonly 404: components["responses"]["RoundOrRegistrationNotFound"];
             /** @description The round is not open, before its opening time or after its closing time (`ROUND_NOT_OPEN`), or the request would leave the student in a section that belongs to `ALL_TOGETHER` sets, none of them complete (`SET_CHOICE_REQUIRED`) */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            readonly 500: components["responses"]["InternalError"];
+            readonly 502: components["responses"]["BadGateway"];
+            readonly 503: components["responses"]["ServiceUnavailable"];
+            readonly 504: components["responses"]["GatewayTimeout"];
+        };
+    };
+    readonly importSections: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /**
+                 * @description The ID of the caller's tenant, which the gateway sets to the `tenant` claim of the verified token, replacing any value the client sent, as it does for `X-Internal-User-Id` (API-16). A service sets the tenant of each transaction from this header, so a request reaches only that tenant's data (CORE-11, CORE-12, ADR-0015).
+                 * @example 4b8e2f1c-6a3d-4c7e-9f0b-1d2a3c4e5f60
+                 */
+                readonly "X-Internal-Tenant-Id": components["parameters"]["InternalTenantId"];
+            };
+            readonly path: {
+                /**
+                 * @description The ID of the term the file is for, as `tenant-service` created it
+                 * @example a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
+                 */
+                readonly termId: components["parameters"]["ImportTermId"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example code,title,courseCode,credits,capacity,allowedGroups
+                 *     SIM101 1,Introduction to Programming,SIM101,3,60,
+                 *     SIM101 L1,"Introduction to Programming, laboratory",SIM101,0,30,CS;IT
+                 */
+                readonly "text/csv": string;
+            };
+        };
+        readonly responses: {
+            /** @description File applied */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SectionImportResponse"];
+                };
+            };
+            readonly 400: components["responses"]["InvalidImport"];
+            readonly 401: components["responses"]["AdministratorUnauthorized"];
+            readonly 403: components["responses"]["AdministratorForbidden"];
+            readonly 404: components["responses"]["TermNotFound"];
+            /** @description A round of the term is open, and the file changes the course code, the credits or the allowed groups of a section (`TERM_HAS_OPEN_ROUND`); or a capacity is below the seats already taken in its section (`CAPACITY_BELOW_SEATS_TAKEN`). The message names the codes of the first 10 such sections. */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            readonly 500: components["responses"]["InternalError"];
+            readonly 502: components["responses"]["BadGateway"];
+            readonly 503: components["responses"]["ServiceUnavailable"];
+            readonly 504: components["responses"]["GatewayTimeout"];
+        };
+    };
+    readonly importSectionSets: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /**
+                 * @description The ID of the caller's tenant, which the gateway sets to the `tenant` claim of the verified token, replacing any value the client sent, as it does for `X-Internal-User-Id` (API-16). A service sets the tenant of each transaction from this header, so a request reaches only that tenant's data (CORE-11, CORE-12, ADR-0015).
+                 * @example 4b8e2f1c-6a3d-4c7e-9f0b-1d2a3c4e5f60
+                 */
+                readonly "X-Internal-Tenant-Id": components["parameters"]["InternalTenantId"];
+            };
+            readonly path: {
+                /**
+                 * @description The ID of the term the file is for, as `tenant-service` created it
+                 * @example a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
+                 */
+                readonly termId: components["parameters"]["ImportTermId"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example setCode,sectionCode
+                 *     SIM101-SECTIONS,SIM101 1
+                 *     SIM101-SECTIONS,SIM101 2
+                 *     SIM101-1-CLASSES,SIM101 1
+                 *     SIM101-1-CLASSES,SIM101 L1
+                 */
+                readonly "text/csv": string;
+            };
+        };
+        readonly responses: {
+            /** @description File applied */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["SectionSetImportResponse"];
+                };
+            };
+            readonly 400: components["responses"]["InvalidImport"];
+            readonly 401: components["responses"]["AdministratorUnauthorized"];
+            readonly 403: components["responses"]["AdministratorForbidden"];
+            readonly 404: components["responses"]["TermNotFound"];
+            /** @description A round of the term is open (`TERM_HAS_OPEN_ROUND`) */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            readonly 500: components["responses"]["InternalError"];
+            readonly 502: components["responses"]["BadGateway"];
+            readonly 503: components["responses"]["ServiceUnavailable"];
+            readonly 504: components["responses"]["GatewayTimeout"];
+        };
+    };
+    readonly importDefaultRegistrations: {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header: {
+                /**
+                 * @description The ID of the caller's tenant, which the gateway sets to the `tenant` claim of the verified token, replacing any value the client sent, as it does for `X-Internal-User-Id` (API-16). A service sets the tenant of each transaction from this header, so a request reaches only that tenant's data (CORE-11, CORE-12, ADR-0015).
+                 * @example 4b8e2f1c-6a3d-4c7e-9f0b-1d2a3c4e5f60
+                 */
+                readonly "X-Internal-Tenant-Id": components["parameters"]["InternalTenantId"];
+            };
+            readonly path: {
+                /**
+                 * @description The ID of the term the file is for, as `tenant-service` created it
+                 * @example a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d
+                 */
+                readonly termId: components["parameters"]["ImportTermId"];
+            };
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                /**
+                 * @example studentId,sectionCode
+                 *     7f1c2a4e-3b5d-4e6f-8a9b-0c1d2e3f4a5b,SIM101 1
+                 *     9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d,SIM101 1
+                 */
+                readonly "text/csv": string;
+            };
+        };
+        readonly responses: {
+            /** @description File applied */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["DefaultRegistrationImportResponse"];
+                };
+            };
+            readonly 400: components["responses"]["InvalidImport"];
+            readonly 401: components["responses"]["AdministratorUnauthorized"];
+            readonly 403: components["responses"]["AdministratorForbidden"];
+            readonly 404: components["responses"]["TermNotFound"];
+            /** @description A round of the term is open (`TERM_HAS_OPEN_ROUND`), or a section has fewer seats left than the file needs (`SECTION_FULL`), and the message names the codes of the first 10 such sections */
             readonly 409: {
                 headers: {
                     readonly [name: string]: unknown;
