@@ -1,3 +1,4 @@
+import type { StudentHold } from '@slotgate/sdk';
 import { useQuery } from '@tanstack/react-query';
 import { describeFailure, type Failure } from './failure-notice.tsx';
 import { catalogKey } from './query-keys.ts';
@@ -27,6 +28,18 @@ export function useCatalog() {
 
 export function indexByCode(catalog: Catalog): IndexedCatalog {
   return { ...catalog, byCode: new Map(catalog.sections.map((section) => [section.code, section])) };
+}
+
+/** The credits and the tuition of `holds` together. A section that the catalog does not hold adds nothing to them. */
+export function totalsOf(
+  holds: readonly StudentHold[],
+  catalog: IndexedCatalog,
+): { readonly credits: number; readonly tuition: number } {
+  const entries = holds.flatMap((hold) => catalog.byCode.get(hold.sectionCode) ?? []);
+  return {
+    credits: entries.reduce((sum, { credits }) => sum + credits, 0),
+    tuition: entries.reduce((sum, { tuition }) => sum + tuition, 0),
+  };
 }
 
 /** A weekly meeting as "Thứ 2, tiết 1–3, P101". */

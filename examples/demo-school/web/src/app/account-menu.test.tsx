@@ -76,6 +76,23 @@ describe('AccountMenu', () => {
     expect(visibleItems()).toHaveLength(0);
   });
 
+  it('closes once the student chooses an item, and gives the focus back to the name of the student', () => {
+    const toggle = renderOpenMenu();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }));
+
+    expect(visibleItems()).toHaveLength(0);
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it('takes only a click on an item for a choice, since the click that opens it reaches the document too', () => {
+    renderOpenMenu();
+
+    fireEvent.click(document.body);
+
+    expect(visibleItems()).toHaveLength(1);
+  });
+
   it('stays open while the student presses one of its items', () => {
     renderOpenMenu();
 

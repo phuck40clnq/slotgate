@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { aCatalog, aCatalogSection, aSection, aStudentHold } from '../testing/fixtures.ts';
 import { indexByCode } from './catalog.ts';
-import { chosenCredits, describeHoldBlock, holdBlocks } from './registration-rules.ts';
+import { describeHoldBlock, holdBlocks } from './registration-rules.ts';
 
 // Monday periods 1 to 3, course SIM101, 3 credits.
 const sim101First = aSection({ sectionId: '11111111-1111-4111-8111-111111111111', code: 'SIM101 1' });
@@ -105,16 +105,6 @@ describe('holdBlocks', () => {
     const blocks = holdBlocks(sim101Second, [sim101FirstChosen], undefined);
 
     expect(blocks).toEqual([]);
-  });
-});
-
-describe('chosenCredits', () => {
-  it('adds the credits of held and registered sections, and nothing for one the catalog does not hold', () => {
-    const loadHold = aStudentHold({ sectionId: '66666666-6666-4666-8666-666666666666', sectionCode: 'load-m1206-001' });
-
-    const credits = chosenCredits([sim101FirstChosen, sim201Chosen, loadHold], catalog);
-
-    expect(credits).toBe(7);
   });
 });
 

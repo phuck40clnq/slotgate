@@ -1,4 +1,5 @@
 import type { RouteObject } from 'react-router';
+import { ProfilePage } from '../pages/profile/profile-page.tsx';
 import { RegistrationResultPage } from '../pages/registrations/registration-result-page.tsx';
 import { SectionListPage } from '../pages/sections/section-list-page.tsx';
 import { Layout } from './layout.tsx';
@@ -21,6 +22,14 @@ export const routes: RouteObject[] = [
         element: (
           <RequireSignIn>
             <RegistrationResultPage />
+          </RequireSignIn>
+        ),
+      },
+      {
+        path: 'profile',
+        element: (
+          <RequireSignIn>
+            <ProfilePage />
           </RequireSignIn>
         ),
       },

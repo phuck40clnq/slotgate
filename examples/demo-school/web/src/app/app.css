@@ -207,6 +207,36 @@ button:focus-visible {
   background: #fbe3e4;
 }
 
+.profile {
+  max-width: 36rem;
+  margin: 1rem 0 0;
+  padding: 0.5rem 1.25rem;
+  background: #ffffff;
+  border: 1px solid #d5dce4;
+  border-radius: 8px;
+}
+
+.profile div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 0;
+}
+
+.profile div + div {
+  border-top: 1px solid #e4e9ef;
+}
+
+.profile dt {
+  color: #4a5868;
+}
+
+.profile dd {
+  margin: 0;
+  text-align: right;
+  font-weight: 600;
+}
+
 .load-failure {
   display: flex;
   flex-direction: column;
@@ -288,8 +318,11 @@ button:focus-visible {
   box-shadow: 0 6px 18px rgb(29 39 51 / 22%);
 }
 
+.account-items a,
 .account-items button {
+  display: block;
   width: 100%;
+  box-sizing: border-box;
   padding: 0.55rem 1rem;
   text-align: left;
   color: #1d2733;
@@ -298,19 +331,30 @@ button:focus-visible {
   border-radius: 0;
 }
 
-.account-items button:hover {
-  background: #e8f0f9;
+.account-items a + button {
+  border-top: 1px solid #e4e9ef;
 }
 
-/* Inside the menu, whose edge lies on the blue header. */
-.account-items button:focus-visible {
-  outline-offset: -3px;
+.account-items a[aria-current="page"] {
+  font-weight: 600;
+}
+
+.account-items a:hover,
+.account-items button:hover {
+  background: #e8f0f9;
 }
 
 /* Blue would not show on the blue header. */
 .page-header a:focus-visible,
 .account-toggle:focus-visible {
   outline-color: #f2b84b;
+}
+
+/* The menu is white again, and its edge lies on the blue header. */
+.account-items a:focus-visible,
+.account-items button:focus-visible {
+  outline-color: #1f4e8c;
+  outline-offset: -3px;
 }
 
 /* Too narrow for nine columns: each row becomes a card, whose cells name their column. Paper keeps the table. */

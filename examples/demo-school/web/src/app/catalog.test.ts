@@ -1,6 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { describeCatalogFailure, describeMeeting, formatDong, formatSchoolDate } from './catalog.ts';
+import { aCatalog, aCatalogSection, aStudentHold } from '../testing/fixtures.ts';
+import {
+  describeCatalogFailure,
+  describeMeeting,
+  formatDong,
+  formatSchoolDate,
+  indexByCode,
+  totalsOf,
+} from './catalog.ts';
 import { SchoolServerError } from './school-server.ts';
+
+describe('totalsOf', () => {
+  it('adds up held and registered sections, and nothing for one the catalog does not hold', () => {
+    const catalog = indexByCode(
+      aCatalog(aCatalogSection(), aCatalogSection({ code: 'SIM201 1', credits: 4, tuition: 2_000_000 })),
+    );
+    const holds = [
+      aStudentHold(),
+      aStudentHold({ sectionCode: 'SIM201 1', status: 'CONFIRMED' }),
+      aStudentHold({ sectionCode: 'load-m1206-001' }),
+    ];
+
+    const totals = totalsOf(holds, catalog);
+
+    expect(totals).toEqual({ credits: 7, tuition: 3_500_000 });
+  });
+});
 
 describe('describeMeeting', () => {
   it('writes the day, the periods and the room', () => {

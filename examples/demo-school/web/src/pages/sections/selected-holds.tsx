@@ -2,11 +2,10 @@ import type { SlotGateClient, StudentHold } from '@slotgate/sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { CardTable, type Column } from '../../app/card-table.tsx';
-import { useCatalog } from '../../app/catalog.ts';
+import { totalsOf, useCatalog } from '../../app/catalog.ts';
 import { formatSecondsLeft, useSecondsLeft } from '../../app/countdown.ts';
 import { describeFailure, FailureNotice, isApiError } from '../../app/failure-notice.tsx';
 import { sectionsKey, studentHoldsKey } from '../../app/query-keys.ts';
-import { chosenCredits } from '../../app/registration-rules.ts';
 import { useSlotGate } from '../../app/slot-gate.tsx';
 import { useStudentHolds } from '../../app/student-holds.ts';
 
@@ -46,7 +45,7 @@ export function SelectedHolds() {
             return (
               <>
                 <SelectedTable holds={chosen} />
-                {catalog.isSuccess && <p>Đã chọn {chosenCredits(chosen, catalog.data)} tín chỉ.</p>}
+                {catalog.isSuccess && <p>Đã chọn {totalsOf(chosen, catalog.data).credits} tín chỉ.</p>}
                 <button
                   type="button"
                   className="confirm"
