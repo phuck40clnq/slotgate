@@ -58,8 +58,12 @@ export type Session = { readonly kind: 'signed-out' } | { readonly kind: 'signed
 /** The calls the pages make to the demo school's own server; in development the Vite proxy forwards them. */
 export interface SchoolServer {
   readSession(signal?: AbortSignal): Promise<Session>;
-  /** Whether the username and the password matched a seeded account. */
-  signIn(username: string, password: string): Promise<boolean>;
+  /**
+   * Whether the username and the password matched a seeded account.
+   *
+   * @throws {SchoolServerError} `CAPTCHA_FAILED` when the server wants a captcha and the token is missing or refused.
+   */
+  signIn(username: string, password: string, captchaToken?: string): Promise<boolean>;
   signOut(): Promise<void>;
   issueTicket(signal?: AbortSignal): Promise<Ticket>;
   readCatalog(signal?: AbortSignal): Promise<Catalog>;
@@ -80,11 +84,11 @@ export function createSchoolServer(origin: string): SchoolServer {
         ? { kind: 'signed-out' }
         : { kind: 'signed-in', student: await bodyOf<Student>(response) };
     },
-    signIn: async (username, password) => {
+    signIn: async (username, password, captchaToken) => {
       const response = await call('/api/session', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username, password, captchaToken }),
       });
       if (response.status === 401) {
         return false;

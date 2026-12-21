@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { fastifyCookie } from '@fastify/cookie';
 import { type FastifyInstance, type FastifyReply, type FastifyRequest, fastify } from 'fastify';
 import type { Account } from './accounts.ts';
+import { CaptchaUnavailableError, type VerifyCaptcha } from './captcha.ts';
 import type { Catalog } from './catalog.ts';
 import { hashPassword, verifyPassword } from './password.ts';
 import { type Session, type SessionStore, sessionLifetimeMs } from './sessions.ts';
@@ -13,6 +14,8 @@ export interface AppDependencies {
   readonly catalog: Catalog;
   readonly sessions: SessionStore;
   readonly issueTicket: IssueTicket;
+  /** Checks the captcha of a sign-in; without it the captcha is off. */
+  readonly verifyCaptcha?: VerifyCaptcha | undefined;
   readonly secureCookie: boolean;
   readonly logger: boolean;
 }
@@ -20,6 +23,7 @@ export interface AppDependencies {
 interface SignIn {
   readonly username: string;
   readonly password: string;
+  readonly captchaToken?: string;
 }
 
 export const sessionCookie = 'demo_school_session';
@@ -39,6 +43,8 @@ const signInBody = {
   properties: {
     username: { type: 'string', minLength: 1, maxLength: 64 },
     password: { type: 'string', minLength: 1, maxLength: 256 },
+    // The longest token that Turnstile gives.
+    captchaToken: { type: 'string', minLength: 1, maxLength: 2048 },
   },
 } as const;
 
@@ -118,6 +124,26 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
   const notSignedIn = (reply: FastifyReply) =>
     reply.code(401).send({ code: 'NOT_SIGNED_IN', message: 'Sign in first' });
 
+  /** Whether the captcha lets a sign-in go on. It does when Cloudflare cannot tell, as the accounts are public. */
+  const passesCaptcha = async (request: FastifyRequest<{ Body: SignIn }>): Promise<boolean> => {
+    const { captchaToken } = request.body;
+    if (dependencies.verifyCaptcha === undefined) {
+      return true;
+    }
+    if (captchaToken === undefined) {
+      return false;
+    }
+    try {
+      return await dependencies.verifyCaptcha(captchaToken);
+    } catch (error) {
+      if (!(error instanceof CaptchaUnavailableError)) {
+        throw error;
+      }
+      request.log.warn({ err: error }, 'Captcha not checked, so the sign-in goes on without it');
+      return true;
+    }
+  };
+
   app.setErrorHandler((error, request, reply) => {
     const status = statusOf(error);
     if (status < 500) {
@@ -134,8 +160,12 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
 
   app.post<{ Body: SignIn }>(
     '/api/session',
-    { schema: { headers: cookieHeaders, body: signInBody, response: { 401: errorBody } } },
+    { schema: { headers: cookieHeaders, body: signInBody, response: { 401: errorBody, 403: errorBody } } },
     async (request, reply) => {
+      if (!(await passesCaptcha(request))) {
+        request.log.info('Sign-in refused by the captcha');
+        return reply.code(403).send({ code: 'CAPTCHA_FAILED', message: 'The captcha is missing or not valid' });
+      }
       const account = dependencies.accounts.find((candidate) => candidate.username === request.body.username);
       const matches = await verifyPassword(request.body.password, account?.passwordHash ?? unknownAccountHash);
       if (account === undefined || !matches) {

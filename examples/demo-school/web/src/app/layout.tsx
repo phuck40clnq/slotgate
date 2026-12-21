@@ -11,12 +11,7 @@ export function Layout() {
         <Link to="/" className="school-name">
           Trường Demo
         </Link>
-        {/* NavLink marks the link of the open page with aria-current, which the style sheet also shows. */}
-        <nav aria-label="Chính" className="page-nav">
-          <NavLink to="/">Danh sách lớp</NavLink>
-          <NavLink to="/registrations">Kết quả đăng ký</NavLink>
-        </nav>
-        <SignedInStudent />
+        <StudentMenus />
       </header>
       <main className="page-main">
         <Outlet />
@@ -28,18 +23,26 @@ export function Layout() {
   );
 }
 
-function SignedInStudent() {
+/** The pages and the account of a signed-in student. A visitor can open none of them, so the header shows neither. */
+function StudentMenus() {
   const session = useSession();
   const signOut = useSignOut();
   if (session.data?.kind !== 'signed-in') {
     return null;
   }
   return (
-    <AccountMenu name={session.data.student.displayName}>
-      <NavLink to="/profile">Hồ sơ</NavLink>
-      <button type="button" onClick={signOut}>
-        Đăng xuất
-      </button>
-    </AccountMenu>
+    <>
+      {/* NavLink marks the link of the open page with aria-current, which the style sheet also shows. */}
+      <nav aria-label="Chính" className="page-nav">
+        <NavLink to="/">Danh sách lớp</NavLink>
+        <NavLink to="/registrations">Kết quả đăng ký</NavLink>
+      </nav>
+      <AccountMenu name={session.data.student.displayName}>
+        <NavLink to="/profile">Hồ sơ</NavLink>
+        <button type="button" onClick={signOut}>
+          Đăng xuất
+        </button>
+      </AccountMenu>
+    </>
   );
 }

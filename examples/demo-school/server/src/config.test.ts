@@ -23,6 +23,7 @@ describe('readConfig', () => {
       COOKIE_SECURE: 'true',
       SLOTGATE_URL: 'https://gateway.example.test',
       SLOTGATE_API_KEY: apiKey,
+      TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
     });
 
     expect(config).toEqual({
@@ -31,7 +32,14 @@ describe('readConfig', () => {
       secureCookie: true,
       slotGateUrl: 'https://gateway.example.test',
       slotGateApiKey: apiKey,
+      turnstileSecretKey: '1x0000000000000000000000000000000AA',
     });
+  });
+
+  it('leaves the captcha off when its variable is empty, as in .env.example', () => {
+    const config = readConfig({ SLOTGATE_API_KEY: apiKey, TURNSTILE_SECRET_KEY: '' });
+
+    expect(config.turnstileSecretKey).toBeUndefined();
   });
 
   it.each([

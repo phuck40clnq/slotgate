@@ -1,4 +1,11 @@
-import type { Catalog, SchoolServer, Session, Student, Ticket } from '../app/school-server.ts';
+import {
+  type Catalog,
+  type SchoolServer,
+  SchoolServerError,
+  type Session,
+  type Student,
+  type Ticket,
+} from '../app/school-server.ts';
 import { aCatalog, aCatalogSection } from './fixtures.ts';
 
 /** The demo school server written by hand for page tests, with one account, tickets it counts and a catalog to set. */
@@ -8,6 +15,8 @@ export class FakeSchoolServer implements SchoolServer {
   catalog: Catalog = aCatalog(aCatalogSection());
   /** The error it rejects a read of the catalog with, while set. */
   catalogFailure: Error | undefined;
+  /** The only captcha token it accepts, while set; without one it asks for no captcha. */
+  acceptedCaptchaToken: string | undefined;
   #student: Student | undefined;
 
   constructor(signedIn = true) {
@@ -18,7 +27,10 @@ export class FakeSchoolServer implements SchoolServer {
     return this.#student === undefined ? { kind: 'signed-out' } : { kind: 'signed-in', student: this.#student };
   }
 
-  async signIn(username: string, password: string): Promise<boolean> {
+  async signIn(username: string, password: string, captchaToken?: string): Promise<boolean> {
+    if (this.acceptedCaptchaToken !== undefined && captchaToken !== this.acceptedCaptchaToken) {
+      throw new SchoolServerError(403, 'CAPTCHA_FAILED');
+    }
     if (username !== 'sv01' || password !== 'demo-sv01') {
       return false;
     }

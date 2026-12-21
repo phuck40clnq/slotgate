@@ -2,6 +2,7 @@ import type { LightMyRequestResponse } from 'fastify';
 import { describe, expect, it, onTestFinished } from 'vitest';
 import { seededAccounts } from './accounts.ts';
 import { type AppDependencies, buildApp, sessionCookie } from './app.ts';
+import { CaptchaUnavailableError, type VerifyCaptcha } from './captcha.ts';
 import { seededCatalog } from './catalog.ts';
 import { createSessionStore, sessionLifetimeMs } from './sessions.ts';
 import { type IssueTicket, TicketUnavailableError } from './tickets.ts';
@@ -89,6 +90,52 @@ describe('POST /api/session', () => {
     const response = await app.inject({ method: 'POST', url: '/api/session', payload });
 
     expect([response.statusCode, response.json().code]).toEqual([400, 'INVALID_REQUEST']);
+  });
+});
+
+describe('POST /api/session with a captcha', () => {
+  const acceptsGoodToken: VerifyCaptcha = async (token) => token === 'good-token';
+  const cannotTell: VerifyCaptcha = () => Promise.reject(new CaptchaUnavailableError('Cloudflare cannot be reached'));
+
+  async function signInWithCaptcha(verifyCaptcha: VerifyCaptcha | undefined, fields: Record<string, string>) {
+    const { app } = await serverWith({ verifyCaptcha });
+    const payload = { username: 'sv01', password: 'demo-sv01', ...fields };
+    return app.inject({ method: 'POST', url: '/api/session', payload });
+  }
+
+  it('signs a student in when Cloudflare accepts the token', async () => {
+    const response = await signInWithCaptcha(acceptsGoodToken, { captchaToken: 'good-token' });
+
+    expect(response.statusCode).toBe(204);
+  });
+
+  it.each([
+    ['no token', {}],
+    ['a token that Cloudflare refuses', { captchaToken: 'used-token' }],
+    ['a refused token, whatever the password', { captchaToken: 'used-token', password: 'wrong' }],
+  ])('refuses %s without a session cookie', async (_case, fields) => {
+    const response = await signInWithCaptcha(acceptsGoodToken, fields);
+
+    expect([response.statusCode, response.json().code, sessionCookieOf(response)]).toEqual([
+      403,
+      'CAPTCHA_FAILED',
+      undefined,
+    ]);
+  });
+
+  it.each([
+    ['signs a student in', 'demo-sv01', 204],
+    ['still refuses a wrong password', 'wrong', 401],
+  ])('%s when Cloudflare cannot tell', async (_case, password, status) => {
+    const response = await signInWithCaptcha(cannotTell, { captchaToken: 'any-token', password });
+
+    expect(response.statusCode).toBe(status);
+  });
+
+  it('ignores a token while the captcha is off, so that the pages can send one first', async () => {
+    const response = await signInWithCaptcha(undefined, { captchaToken: 'any-token' });
+
+    expect(response.statusCode).toBe(204);
   });
 });
 
