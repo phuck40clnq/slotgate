@@ -1,12 +1,12 @@
 # Trường Demo
 
-A fictional school that plays a customer of Slot Gate: its server signs its students in, and its pages call Slot Gate through the SDK, as a real school's would. For anyone who demonstrates Slot Gate or checks the SDK from a school's side.
+A fictional school that plays a customer of Slot Gate: its server signs its students in, and its pages call Slot Gate through the SDK, as a real school's would. For anyone who demonstrates Slot Gate or checks the SDK.
 
 ## Why it exists
 
 ADR-0009 decides that schools build their own pages on the SDK, and the demo school shows that flow with pages of its own. Its name, logo and colours belong to Slot Gate.
 
-Its pages follow the course registration flow of Vietnam National University, Hanoi (VNU), at `dangkyhoc.vnu.edu.vn`, as closely as possible, rebuilt from nothing. Not an official page and not affiliated with VNU. All data is generated.
+Its pages follow the course registration flow of Vietnam National University, Hanoi (VNU), at `dangkyhoc.vnu.edu.vn`, rebuilt from nothing. Not an official page and not affiliated with VNU. All data is generated.
 
 ## API and events
 
@@ -25,9 +25,10 @@ The server answers the pages of the school only, never Slot Gate. Every error bo
 | Variable | Default | Meaning |
 |---|---|---|
 | `VITE_SLOTGATE_URL` | `http://localhost:8080` | The gateway that the pages call directly, across origins |
+| `SCHOOL_SERVER_URL` | None | The server that the pages reach through `/api` on Cloudflare Pages; a local run uses the Vite proxy |
 | `HOST` | `127.0.0.1` | Where the server listens |
 | `PORT` | `3001` | The port of the server |
-| `COOKIE_SECURE` | `false` | `true` marks the session cookie `Secure`, for HTTPS |
+| `COOKIE_SECURE` | `false` | `true` marks the session cookie `Secure` |
 | `SLOTGATE_URL` | `http://localhost:8080` | The gateway that the server asks for student tickets |
 | `SLOTGATE_API_KEY` | None | The API key of the school at Slot Gate, a secret that only the server holds |
 
@@ -67,31 +68,32 @@ pnpm --filter demo-school-web run test
 pnpm --filter demo-school-server run test
 ```
 
-Server tests call the routes with `inject`, without opening a port.
+Server tests call the routes with `inject`.
 
 ## Details
 
 | Path | Holds |
 |---|---|
 | `web/src/pages/sections/` | The list of sections at `/` with the school's data, where a student holds seats; only the pages check the school's rules |
-| `web/src/pages/sections/selected-holds.tsx` | The chosen sections below the list, with their credits: held seats count down by the clock of Slot Gate, soonest first, and one button confirms them all |
-| `web/src/pages/registrations/` | The registration result at `/registrations`: the student, the date, and the registered sections with the school's data and totals |
+| `web/src/pages/sections/selected-holds.tsx` | The chosen sections below the list, with their credits: held seats count down, soonest first, and one button confirms them all |
+| `web/src/pages/registrations/` | The registration result at `/registrations`, with totals |
 | `web/src/pages/profile/` | The student's profile at `/profile` |
 | `web/src/app/seat-counts.ts` | The seats left that Slot Gate streams while the tab is shown |
-| `web/src/app/sign-in.tsx` | The sign-in form and the session of the student, read from the server of the demo school |
-| `web/src/app/ticket.ts` | The `getTicket` of the SDK, which keeps the student ticket in the query cache until 30 seconds before it expires |
+| `web/src/app/sign-in.tsx` | The sign-in form, which shows the seeded accounts, and the session |
+| `web/functions/` | The function of Cloudflare Pages that forwards `/api` to the server, so the cookie stays `SameSite=Strict` ([ADR-0020](../../docs/adr/0020-host-the-demo-school-publicly-with-seeded-accounts.md)) |
+| `web/src/app/ticket.ts` | The `getTicket` of the SDK, which keeps a ticket until 30 seconds before it expires |
 | `web/src/app/credit.ts` | The source credit that the footer of every page shows in Vietnamese |
 | `server/src/app.ts` | The routes, the session cookie and the error bodies |
 | `server/src/tickets.ts` | `issueTicket`, which asks Slot Gate for a student ticket with the API key of the school |
 | `server/src/accounts.ts` | The seeded accounts, with scrypt hashes of their passwords only |
 
-The seeded accounts are fictional students:
+The seeded accounts are fictional students, whose passwords are in `web/src/app/demo-accounts.ts`:
 
-| Username | Password | Student ID |
-|---|---|---|
-| `sv01` | `demo-sv01` | `dea3699b-4059-47fd-90f9-b43d18cdb65f` |
-| `sv02` | `demo-sv02` | `08583d6b-695c-40b9-b9e9-8280a79ac1e7` |
-| `sv03` | `demo-sv03` | `88291a34-0bb1-480d-9642-c5de8c671e86` |
+| Username | Student ID |
+|---|---|
+| `sv01` | `dea3699b-4059-47fd-90f9-b43d18cdb65f` |
+| `sv02` | `08583d6b-695c-40b9-b9e9-8280a79ac1e7` |
+| `sv03` | `88291a34-0bb1-480d-9642-c5de8c671e86` |
 
 The session cookie is `HttpOnly` and `SameSite=Strict`, and holds a random ID only; sessions live in memory for 30 minutes. A new account needs the hash of its password:
 

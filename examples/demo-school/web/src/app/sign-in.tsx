@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, type FormEvent, type ReactNode, useContext, useState } from 'react';
+import { demoAccounts } from './demo-accounts.ts';
 import type { SchoolServer } from './school-server.ts';
 
 const SchoolServerContext = createContext<SchoolServer | undefined>(undefined);
@@ -86,6 +87,7 @@ function SignInForm() {
   return (
     <form className="sign-in" onSubmit={submit} aria-labelledby="sign-in-heading">
       <h1 id="sign-in-heading">Đăng nhập</h1>
+      <p>Đây là trang mô phỏng, sinh viên ở đây không có thật. Đừng nhập tài khoản trường thật của bạn.</p>
       {signingIn.data === false && <p role="alert">Sai tên đăng nhập hoặc mật khẩu.</p>}
       {signingIn.status === 'error' && <p role="alert">Không liên lạc được máy chủ của Trường Demo.</p>}
       <label>
@@ -110,6 +112,31 @@ function SignInForm() {
       <button type="submit" disabled={signingIn.isPending}>
         Đăng nhập
       </button>
+      <DemoAccounts />
     </form>
+  );
+}
+
+function DemoAccounts() {
+  return (
+    <section className="demo-accounts" aria-labelledby="demo-accounts-heading">
+      <h2 id="demo-accounts-heading">Tài khoản dùng thử</h2>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Tên đăng nhập</th>
+            <th scope="col">Mật khẩu</th>
+          </tr>
+        </thead>
+        <tbody>
+          {demoAccounts.map(({ username, password }) => (
+            <tr key={username}>
+              <td>{username}</td>
+              <td>{password}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   );
 }
