@@ -852,7 +852,7 @@ export interface components {
                 readonly "application/json": components["schemas"]["ErrorResponse"];
             };
         };
-        /** @description No round of the tenant has this ID (`ROUND_NOT_FOUND`), or no registration of the calling student in the round's term has an ID that the request drops (`REGISTRATION_NOT_FOUND`) */
+        /** @description No round of the tenant has this ID (`ROUND_NOT_FOUND`), or no registration of the calling student in the round's term has an ID that the request drops (`REGISTRATION_NOT_FOUND`). A registration that the school removed gets the same answer, and the client reads the registrations again. */
         readonly RoundOrRegistrationNotFound: {
             headers: {
                 readonly [name: string]: unknown;
@@ -1422,7 +1422,7 @@ export interface operations {
                 };
             };
             readonly 404: components["responses"]["RoundOrRegistrationNotFound"];
-            /** @description The round is not open, before its opening time or after its closing time (`ROUND_NOT_OPEN`), or the request drops registrations and would leave the student in a section that belongs to `ALL_TOGETHER` sets, none of them complete (`SET_CHOICE_REQUIRED`), or a registration to drop was dropped before and the request is no retry (`REGISTRATION_ALREADY_DROPPED`) */
+            /** @description The round is not open, before its opening time or after its closing time (`ROUND_NOT_OPEN`), or the request drops registrations and would take the last complete `ALL_TOGETHER` set of a section the student keeps (`SET_CHOICE_REQUIRED`), or a registration to drop was dropped before and the request is no retry (`REGISTRATION_ALREADY_DROPPED`) */
             readonly 409: {
                 headers: {
                     readonly [name: string]: unknown;
@@ -1538,7 +1538,7 @@ export interface operations {
                 };
             };
             readonly 404: components["responses"]["RoundOrRegistrationNotFound"];
-            /** @description The round is not open, before its opening time or after its closing time (`ROUND_NOT_OPEN`), or the request would leave the student in a section that belongs to `ALL_TOGETHER` sets, none of them complete (`SET_CHOICE_REQUIRED`) */
+            /** @description The round is not open, before its opening time or after its closing time (`ROUND_NOT_OPEN`), or the request would take the last complete `ALL_TOGETHER` set of a section the student keeps (`SET_CHOICE_REQUIRED`) */
             readonly 409: {
                 headers: {
                     readonly [name: string]: unknown;
