@@ -1,6 +1,6 @@
 import type { RequestOptions, SeatHold, SectionList, SlotGateClient, StudentHoldList } from '@slotgate/sdk';
 
-type Answer<T> = { readonly value: T } | { readonly error: Error } | 'pending';
+type Answer<T> = { readonly value: T | Promise<T> } | { readonly error: Error } | 'pending';
 
 /** An SDK client written by hand for page tests: each call takes the next answer queued for it. */
 export class FakeSlotGateClient implements SlotGateClient {
@@ -12,7 +12,8 @@ export class FakeSlotGateClient implements SlotGateClient {
   readonly #studentHoldAnswers: Answer<StudentHoldList>[] = [];
   #serverTime = Date.parse('2026-11-27T10:00:00.000Z');
 
-  listsSections(sections: SectionList): void {
+  /** Answers with these sections, once they settle when a test passes a promise. */
+  listsSections(sections: SectionList | Promise<SectionList>): void {
     this.#sectionAnswers.push({ value: sections });
   }
 
@@ -24,7 +25,8 @@ export class FakeSlotGateClient implements SlotGateClient {
     this.#sectionAnswers.push('pending');
   }
 
-  holdsSeat(hold: SeatHold): void {
+  /** Answers with this hold, once it settles when a test passes a promise. */
+  holdsSeat(hold: SeatHold | Promise<SeatHold>): void {
     this.#holdAnswers.push({ value: hold });
   }
 

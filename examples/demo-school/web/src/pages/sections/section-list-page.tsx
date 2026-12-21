@@ -1,4 +1,4 @@
-import type { Section, StudentHold } from '@slotgate/sdk';
+import type { SeatHold, Section, SectionList, StudentHold } from '@slotgate/sdk';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CardTable, type Column } from '../../app/card-table.tsx';
 import {
@@ -89,9 +89,17 @@ function useHoldSeat() {
     mutationFn: (section: Section) => client.reserveSeat(section.sectionId),
     // Holding again returns the hold the student already has (ADR-0006), so a retry never holds a second seat.
     retry: (failureCount, error) => shouldRetry(failureCount, error),
+    onMutate: () => ({ clickedAt: client.serverNow(), list: queryClient.getQueryData<SectionList>(sectionsKey) }),
     // The new hold joins the chosen sections below the list. The list itself is not read again, so that every hold at
-    // the opening peak does not also load all sections; its seats left may lag by a hold until the next read.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: studentHoldsKey }),
+    // the opening peak does not also load all sections; the page counts the seat itself.
+    onSuccess: (hold, _section, { clickedAt, list }) => {
+      // A list that arrived since the click may already count the seat, so it stays as it came.
+      const isListOfClick = queryClient.getQueryData(sectionsKey) === list;
+      if (list !== undefined && isListOfClick && isHeldSince(clickedAt, hold)) {
+        queryClient.setQueryData(sectionsKey, withSeatTaken(list, hold.sectionId));
+      }
+      return queryClient.invalidateQueries({ queryKey: studentHoldsKey });
+    },
     onError: async (error) => {
       // The section filled up or closed after the list arrived, so the list on the page is out of date.
       if (isApiError(error, 'SECTION_FULL') || isApiError(error, 'SECTION_NOT_FOUND')) {
@@ -99,6 +107,23 @@ function useHoldSeat() {
       }
     },
   });
+}
+
+// `serverNow` runs up to a second ahead of Slot Gate, so a new hold can seem that much older than the click.
+const clockLeadMs = 1000;
+
+/** Whether the click made this hold; Slot Gate returns an older one when the student already had it. */
+function isHeldSince(clickedAt: Date, hold: SeatHold): boolean {
+  return Date.parse(hold.heldAt) >= clickedAt.getTime() - clockLeadMs;
+}
+
+/** The list with one seat fewer in one section. */
+function withSeatTaken(list: SectionList, sectionId: string): SectionList {
+  return {
+    sections: list.sections.map((section) =>
+      section.sectionId === sectionId ? { ...section, seatsLeft: section.seatsLeft - 1 } : section,
+    ),
+  };
 }
 
 function SectionTable({

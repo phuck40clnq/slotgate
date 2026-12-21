@@ -1,5 +1,5 @@
-import { SlotGateApiError, SlotGateTransportError } from '@slotgate/sdk';
-import { fireEvent, screen } from '@testing-library/react';
+import { type SeatHold, type SectionList, SlotGateApiError, SlotGateTransportError } from '@slotgate/sdk';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { SchoolServerError } from '../../app/school-server.ts';
 import { RequireSignIn } from '../../app/sign-in.tsx';
@@ -23,6 +23,23 @@ function aClientWithoutHolds(): FakeSlotGateClient {
   const client = new FakeSlotGateClient();
   client.listsStudentHolds(studentHoldList());
   return client;
+}
+
+/** An answer that a test settles itself, to decide which of two answers arrives first. */
+function settledLater<T>() {
+  let settle: (value: T) => void = () => {};
+  const promise = new Promise<T>((resolve) => {
+    settle = resolve;
+  });
+  return { promise, settle };
+}
+
+/** What the list of open sections shows as the seats left in the section with this code. */
+function seatsLeftIn(code: string): string | null | undefined {
+  const list = within(screen.getByRole('table', { name: /^Các lớp đang mở/ }));
+  const column = list.getAllByRole('columnheader').findIndex((header) => header.textContent === 'Còn trống');
+  const row = list.getByRole('row', { name: new RegExp(`^${code} `) });
+  return within(row).getAllByRole('cell')[column]?.textContent;
 }
 
 describe('SectionListPage', () => {
@@ -239,6 +256,110 @@ describe('SectionListPage, holding a seat', () => {
 
     expect(await screen.findByRole('row', { name: 'SIM101 1 Nhập môn lập trình Đang giữ 5:00' })).toBeDefined();
     expect(client.reservedSections).toEqual([aSection().sectionId]);
+  });
+
+  it.each([
+    [42, '41'],
+    [1, 'Hết chỗ'],
+  ])('counts the new seat in a list of %i seats left as "%s", without reading the list again', async (left, shown) => {
+    const client = aClientWithoutHolds();
+    client.listsSections(sectionList(aSection({ seatsLeft: left }), secondSection));
+    client.holdsSeat(aHold());
+    client.listsStudentHolds(studentHoldList(aStudentHold()));
+    renderPage(<SectionListPage />, { client });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Giữ chỗ lớp SIM101 1' }));
+
+    await screen.findByRole('row', { name: /Đang giữ 5:00$/ });
+    expect(seatsLeftIn('SIM101 1')).toBe(shown);
+    expect(seatsLeftIn('SIM102 1')).toBe('42');
+  });
+
+  it('keeps the seats left when Slot Gate returns a hold that the student already had', async () => {
+    const client = aClientWithoutHolds();
+    client.setServerTime('2026-11-27T10:01:00.000Z');
+    client.listsSections(sectionList(aSection()));
+    client.holdsSeat(aHold({ heldAt: '2026-11-27T10:00:58Z' }));
+    client.listsStudentHolds(studentHoldList(aStudentHold()));
+    renderPage(<SectionListPage />, { client });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Giữ chỗ lớp SIM101 1' }));
+
+    await screen.findByRole('row', { name: /Đang giữ 4:00$/ });
+    expect(seatsLeftIn('SIM101 1')).toBe('42');
+  });
+
+  it('counts a new seat that seems a second older than the click, as the clock of the SDK runs ahead', async () => {
+    const client = aClientWithoutHolds();
+    client.setServerTime('2026-11-27T10:01:00.000Z');
+    client.listsSections(sectionList(aSection()));
+    client.holdsSeat(aHold({ heldAt: '2026-11-27T10:00:59Z' }));
+    client.listsStudentHolds(studentHoldList(aStudentHold()));
+    renderPage(<SectionListPage />, { client });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Giữ chỗ lớp SIM101 1' }));
+
+    await screen.findByRole('row', { name: /Đang giữ 4:00$/ });
+    expect(seatsLeftIn('SIM101 1')).toBe('41');
+  });
+
+  it('keeps a newer list that arrives before the hold, as it may already count the seat', async () => {
+    const newerList = settledLater<SectionList>();
+    const newHold = settledLater<SeatHold>();
+    const client = aClientWithoutHolds();
+    client.listsSections(sectionList(aSection()));
+    client.listsStudentHolds(studentHoldList());
+    client.listsSections(newerList.promise);
+    client.holdsSeat(newHold.promise);
+    client.listsStudentHolds(studentHoldList(aStudentHold()));
+    renderPage(<SectionListPage />, { client });
+    const button = await screen.findByRole('button', { name: 'Giữ chỗ lớp SIM101 1' });
+
+    fireEvent(window, new Event('visibilitychange'));
+    fireEvent.click(button);
+    await waitFor(() => expect(client.reservedSections).toHaveLength(1));
+    await act(async () => newerList.settle(sectionList(aSection({ seatsLeft: 30 }))));
+    newHold.settle(aHold());
+
+    await screen.findByRole('row', { name: /Đang giữ 5:00$/ });
+    expect(seatsLeftIn('SIM101 1')).toBe('30');
+  });
+
+  it.each([
+    ['HOLD_EXPIRED', 409],
+    ['HOLD_NOT_FOUND', 404],
+  ])('offers the last seat again once confirming it fails with %s', async (code, status) => {
+    const client = aClientWithoutHolds();
+    client.listsSections(sectionList(aSection({ seatsLeft: 1 })));
+    client.holdsSeat(aHold());
+    client.listsStudentHolds(studentHoldList(aStudentHold()));
+    client.failsToConfirmWith(new SlotGateApiError(status, anErrorBody(code)));
+    client.listsStudentHolds(studentHoldList());
+    client.listsSections(sectionList(aSection({ seatsLeft: 1 })));
+    renderPage(<SectionListPage />, { client });
+    fireEvent.click(await screen.findByRole('button', { name: 'Giữ chỗ lớp SIM101 1' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận đăng ký' }));
+
+    await waitFor(() => expect(seatsLeftIn('SIM101 1')).toBe('1'));
+    expect(screen.getByRole('button', { name: 'Giữ chỗ lớp SIM101 1' }).hasAttribute('disabled')).toBe(false);
+  });
+
+  it('does not read the list again once the seat is confirmed', async () => {
+    const client = aClientWithoutHolds();
+    client.listsSections(sectionList(aSection()));
+    client.holdsSeat(aHold());
+    client.listsStudentHolds(studentHoldList(aStudentHold()));
+    client.confirmsHold(aHold({ status: 'CONFIRMED' }));
+    client.listsStudentHolds(studentHoldList(aStudentHold({ status: 'CONFIRMED' })));
+    client.listsSections(sectionList(aSection({ seatsLeft: 30 })));
+    renderPage(<SectionListPage />, { client });
+    fireEvent.click(await screen.findByRole('button', { name: 'Giữ chỗ lớp SIM101 1' }));
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Xác nhận đăng ký' }));
+
+    await screen.findByRole('row', { name: /Đã đăng ký$/ });
+    expect(seatsLeftIn('SIM101 1')).toBe('41');
   });
 
   it('retries a hold that failed on the way, since holding again cannot hold a second seat', async () => {
