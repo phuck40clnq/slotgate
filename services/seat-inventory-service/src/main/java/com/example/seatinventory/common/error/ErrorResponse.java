@@ -12,6 +12,14 @@ public record ErrorResponse(String code, String message, String traceId) {
         return new ErrorResponse("INVALID_REQUEST", "Invalid request", MDC.get("traceId"));
     }
 
+    public static ErrorResponse resourceNotFound() {
+        return new ErrorResponse("RESOURCE_NOT_FOUND", "No operation serves this path", MDC.get("traceId"));
+    }
+
+    public static ErrorResponse methodNotAllowed() {
+        return new ErrorResponse("METHOD_NOT_ALLOWED", "This path does not serve this method", MDC.get("traceId"));
+    }
+
     public static ErrorResponse serviceUnavailable() {
         return new ErrorResponse("SERVICE_UNAVAILABLE", "Service temporarily unavailable", MDC.get("traceId"));
     }

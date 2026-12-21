@@ -3,22 +3,26 @@ package com.example.seatinventory.common.error;
 import java.net.SocketTimeoutException;
 import java.sql.SQLException;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.TransactionSystemException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.async.AsyncRequestTimeoutException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.util.DisconnectedClientHelper;
 
 import com.example.seatinventory.common.exception.BusinessException;
@@ -50,6 +54,23 @@ public class GlobalExceptionHandler {
     ResponseEntity<ErrorResponse> handleInvalidRequest(Exception exception) {
         log.warn("Invalid request: {}", exception.getMessage());
         return answer(HttpStatus.BAD_REQUEST, ErrorResponse.invalidRequest());
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    ResponseEntity<ErrorResponse> handleUnknownPath(NoResourceFoundException exception) {
+        log.warn("No operation serves the path: {}", exception.getResourcePath());
+        return answer(HttpStatus.NOT_FOUND, ErrorResponse.resourceNotFound());
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    ResponseEntity<ErrorResponse> handleUnknownMethod(HttpRequestMethodNotSupportedException exception) {
+        log.warn("No operation serves the method: {}", exception.getMethod());
+        // RFC 9110 requires a 405 to list in Allow the methods that the path serves.
+        Set<HttpMethod> allowed = Optional.ofNullable(exception.getSupportedHttpMethods()).orElse(Set.of());
+        return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
+            .allow(allowed.toArray(HttpMethod[]::new))
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(ErrorResponse.methodNotAllowed());
     }
 
     @ExceptionHandler({
