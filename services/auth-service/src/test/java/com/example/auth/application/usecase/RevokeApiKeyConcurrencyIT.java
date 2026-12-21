@@ -2,8 +2,8 @@ package com.example.auth.application.usecase;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.Clock;
 import java.time.Instant;
+import java.time.InstantSource;
 import java.util.List;
 import java.util.UUID;
 
@@ -52,7 +52,7 @@ class RevokeApiKeyConcurrencyIT extends PostgresIntegrationTest {
 
         @Bean
         @Primary
-        Clock tickingClock() {
+        InstantSource tickingClock() {
             return new TickingClock(ApiKeyFixtures.CREATED_AT);
         }
     }
