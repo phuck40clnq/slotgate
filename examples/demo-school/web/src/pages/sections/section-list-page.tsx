@@ -27,7 +27,8 @@ export function SectionListPage() {
   const holding = useHoldSeat();
   // The seats come from Slot Gate and the rest of each row from the school, so the list does not wait for the catalog.
   const catalog = useCatalog();
-  // The same query as the chosen sections below, so the rules of the school are checked without another call.
+  // The same query as the chosen sections below, so the rules of the school are checked without another call. Until it
+  // answers, or when it fails, a student can hold any section: Slot Gate still gives one seat a section at most.
   const holds = useStudentHolds();
   return (
     <section aria-labelledby="sections-heading">
@@ -45,10 +46,12 @@ export function SectionListPage() {
         <FailureNotice failure={describeCatalogFailure(catalog.error)} onRetry={() => catalog.refetch()} />
       )}
       {holding.status === 'error' && (
-        <FailureNotice
-          failure={describeHoldFailure(holding.error, holding.variables)}
-          onRetry={() => holding.mutate(holding.variables)}
-        />
+        <div className="hold-failure">
+          <FailureNotice
+            failure={describeHoldFailure(holding.error, holding.variables)}
+            onRetry={() => holding.mutate(holding.variables)}
+          />
+        </div>
       )}
       {(() => {
         switch (sections.status) {

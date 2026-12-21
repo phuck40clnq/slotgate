@@ -220,6 +220,23 @@ button:focus-visible {
   border-radius: 4px;
 }
 
+/* In sight wherever the student pressed the button. It takes no room, because a table that moves down would put the
+   button of another section under the pointer. */
+.hold-failure {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 1;
+}
+
+.hold-failure .load-failure {
+  position: absolute;
+  width: max-content;
+  max-width: 100%;
+  margin-top: 0;
+  box-sizing: border-box;
+  box-shadow: 0 6px 18px rgb(29 39 51 / 22%);
+}
+
 .sign-in {
   display: flex;
   flex-direction: column;
@@ -330,14 +347,18 @@ button:focus-visible {
     background: none;
   }
 
-  .section-table tr,
-  .section-table tbody tr:nth-child(even) {
+  .section-table tr {
     display: flex;
     flex-direction: column;
     padding: 0.75rem 1rem;
     background: #ffffff;
     border: 1px solid #d5dce4;
     border-radius: 8px;
+  }
+
+  /* Cards stand apart, so they need no alternate colour; the one under the pointer keeps its own. */
+  .section-table tbody tr:nth-child(even):not(:hover) {
+    background: #ffffff;
   }
 
   .section-table tfoot th,
