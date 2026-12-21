@@ -805,7 +805,7 @@ components:
     OpensAt:
       type: string
       format: date-time
-      description: When the round opens, in UTC; from then the waiting room admits students
+      description: When the round opens, in UTC; from then students can join its waiting room
       example: "2027-01-11T01:00:00Z"
 
     ClosesAt:
@@ -984,10 +984,11 @@ components:
           - setCode: "INT2204-SECTIONS"
             kind: AT_MOST_ONE
         admission:
+          drawWindow: "PT5S"
           maxInside: 3000
           admittedPerSecond: 100
           claimWindow: "PT2M"
-          admissionLength: "PT20M"
+          admissionLength: "PT10M"
           rejoinWait: "PT0S"
 
     SetKind:
@@ -1022,12 +1023,21 @@ components:
       type: object
       description: How the waiting room admits students into the round (ADR-0017)
       required:
+        - drawWindow
         - maxInside
         - admittedPerSecond
         - claimWindow
         - admissionLength
         - rejoinWait
       properties:
+        drawWindow:
+          type: string
+          format: duration
+          description: >
+            How long after `opensAt` the waiting room collects joins before it numbers them in one random draw, as an
+            ISO-8601 duration from `PT0S` to `PT1M`. Nobody enters before the draw, and later joins are numbered in
+            arrival order; `PT0S` is arrival order alone. Assumption: `PT5S` is a fair start.
+          example: "PT5S"
         maxInside:
           type: integer
           format: int32
@@ -1044,7 +1054,7 @@ components:
           maximum: 50000
           description: >
             The most students admitted each second, up to the longest list, or `null` for no limit; without either
-            limit, a join admits at once
+            limit, a student is admitted as soon as the join has a number
           example: 100
         claimWindow:
           type: string
@@ -1058,8 +1068,8 @@ components:
           format: duration
           description: >
             How long a collected admission ticket lasts, as an ISO-8601 duration from `PT1M` to `PT2H`. Assumption:
-            `PT20M` is a fair start.
-          example: "PT20M"
+            `PT10M` is a fair start.
+          example: "PT10M"
         rejoinWait:
           type: string
           format: duration
@@ -1068,10 +1078,11 @@ components:
             to `PT1H`. Assumption: `PT0S`, no wait, is a fair start.
           example: "PT0S"
       example:
+        drawWindow: "PT5S"
         maxInside: 3000
         admittedPerSecond: 100
         claimWindow: "PT2M"
-        admissionLength: "PT20M"
+        admissionLength: "PT10M"
         rejoinWait: "PT0S"
 
     SaveConfigurationVersionRequest:

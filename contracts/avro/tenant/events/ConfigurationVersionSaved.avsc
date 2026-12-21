@@ -87,6 +87,12 @@
       "doc": "The sets whose kind differs from defaultSetKind, each at most once"
     },
     {
+      "name": "drawWindowSeconds",
+      "type": "int",
+      "default": 5,
+      "doc": "The seconds after opening whose joins the waiting room numbers in one draw; 0 means arrival order alone"
+    },
+    {
       "name": "maxInside",
       "type": ["null", "int"],
       "default": null,
