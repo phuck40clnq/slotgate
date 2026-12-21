@@ -15,7 +15,9 @@ export interface paths {
         readonly put?: never;
         /**
          * Join a round and get the calling student's turn
-         * @description Before the opening time it gives no number and changes nothing: the page counts down to `opensAt` and joins again. From then on it gives the student the round's next number. Repeating the request, also concurrently, as a retry after a lost response or after a reload, returns the same turn for as long as it lasts. A turn ends when its admission ticket is not taken within the claim window, when a submission registers every section in it, or when the admission expires. A join after that gives a new number, at the back.
+         * @description Before the opening time it changes nothing: the page counts down to `opensAt`, then joins at a random moment before `drawsAt`, so that the joins of the opening do not all arrive at once. At `drawsAt` the round numbers the students who joined by then in one random draw, so joining earlier within that time gains nothing. Every second after, it numbers the new ones in arrival order. Until a turn has its number it is `JOINED`, and the client repeats the request after `Retry-After`.
+         *
+         *     Repeating the request, also concurrently, from several tabs, as a retry after a lost response or after a reload, returns the same turn for as long as it lasts, so a student is in the draw once and has one number. A turn ends when its admission ticket is not taken within the claim window, when a submission registers every section in it, or when the admission expires. A join after that gives a new number, at the back.
          */
         readonly post: operations["joinRound"];
         readonly delete?: never;
@@ -102,11 +104,11 @@ export interface components {
              */
             readonly termId: string;
             /**
-             * @description `BEFORE_OPENING` until the opening time, then `WAITING` until the mark reaches the number, then `ADMITTED`. A round without limits admits at once.
+             * @description `BEFORE_OPENING` until the opening time. Once joined, `JOINED` until the turn has its number, then `WAITING` until the mark reaches it, then `ADMITTED`. A round without limits admits a student as soon as the turn has its number.
              * @example WAITING
              * @enum {string}
              */
-            readonly state: "BEFORE_OPENING" | "WAITING" | "ADMITTED";
+            readonly state: "BEFORE_OPENING" | "JOINED" | "WAITING" | "ADMITTED";
             /**
              * Format: date-time
              * @description When the round opens, in UTC
@@ -115,13 +117,19 @@ export interface components {
             readonly opensAt: string;
             /**
              * Format: date-time
+             * @description When the round draws the numbers of the students who joined by then, in UTC: `opensAt` plus the round's draw window, so the same as `opensAt` when every number follows arrival order
+             * @example 2026-12-21T01:00:05Z
+             */
+            readonly drawsAt: string;
+            /**
+             * Format: date-time
              * @description When the round closes, in UTC
              * @example 2026-12-23T10:00:00Z
              */
             readonly closesAt: string;
             /**
              * Format: int64
-             * @description The student's number in the round, in order of arrival; absent before the opening time
+             * @description The student's number in the round, from the draw or, after it, in arrival order; absent before the opening time and while the turn is `JOINED`
              * @example 1542
              */
             readonly number?: number;
@@ -143,13 +151,13 @@ export interface components {
         readonly AdmissionTicketResponse: {
             /**
              * @description A JWT signed with RS256 by `waiting-room-service`, which the client sends in `X-Admission-Ticket` and the gateway verifies against the JWKS of this service. Its claims are `iss`, `sub` set to the student ID, `aud` set to `gateway`, `tenant`, `round` set to the round ID, `iat`, `exp` and `jti`.
-             * @example eyJhbGciOiJSUzI1NiIsImtpZCI6IndhaXRpbmctcm9vbS1rZXktMSJ9.eyJpc3MiOiJ3YWl0aW5nLXJvb20tc2VydmljZSIsInN1YiI6IjdmMWMyYTRlLTNiNWQtNGU2Zi04YTliLTBjMWQyZTNmNGE1YiIsImF1ZCI6ImdhdGV3YXkiLCJ0ZW5hbnQiOiI0YjhlMmYxYy02YTNkLTRjN2UtOWYwYi0xZDJhM2M0ZTVmNjAiLCJyb3VuZCI6IjNjOWQ3ZTIxLTViNGYtNGE4ZS05ZjYwLTFkMmUzZjRhNWI2YyIsImlhdCI6MTc5NzgxNDg2MCwiZXhwIjoxNzk3ODE2MDYwLCJqdGkiOiIzYzllMWYyYS01YjdkLTRjOGUtOWYwYS0xYjJjM2Q0ZTVmNjAifQ.ZXhhbXBsZS1zaWduYXR1cmUtbm90LXZhbGlk
+             * @example eyJhbGciOiJSUzI1NiIsImtpZCI6IndhaXRpbmctcm9vbS1rZXktMSJ9.eyJpc3MiOiJ3YWl0aW5nLXJvb20tc2VydmljZSIsInN1YiI6IjdmMWMyYTRlLTNiNWQtNGU2Zi04YTliLTBjMWQyZTNmNGE1YiIsImF1ZCI6ImdhdGV3YXkiLCJ0ZW5hbnQiOiI0YjhlMmYxYy02YTNkLTRjN2UtOWYwYi0xZDJhM2M0ZTVmNjAiLCJyb3VuZCI6IjNjOWQ3ZTIxLTViNGYtNGE4ZS05ZjYwLTFkMmUzZjRhNWI2YyIsImlhdCI6MTc5NzgxNDg2MCwiZXhwIjoxNzk3ODE1NDYwLCJqdGkiOiIzYzllMWYyYS01YjdkLTRjOGUtOWYwYS0xYjJjM2Q0ZTVmNjAifQ.ZXhhbXBsZS1zaWduYXR1cmUtbm90LXZhbGlk
              */
             readonly ticket: string;
             /**
              * Format: date-time
              * @description When the admission and its ticket expire, in UTC; the same instant as the `exp` claim
-             * @example 2026-12-21T01:21:00Z
+             * @example 2026-12-21T01:11:00Z
              */
             readonly expiresAt: string;
         };
@@ -268,7 +276,7 @@ export interface components {
                 readonly "application/json": components["schemas"]["ErrorResponse"];
             };
         };
-        /** @description The mark has not reached the student's number yet (`TURN_NOT_REACHED`), or the round has closed (`ROUND_NOT_OPEN`) */
+        /** @description The turn has no number yet, or the mark has not reached it (`TURN_NOT_REACHED`), or the round has closed (`ROUND_NOT_OPEN`) */
         readonly TurnNotReached: {
             headers: {
                 readonly [name: string]: unknown;
@@ -369,9 +377,10 @@ export interface operations {
         };
         readonly requestBody?: never;
         readonly responses: {
-            /** @description The student's turn, or the opening time when the round is not open yet */
+            /** @description The student's turn, or the times of the round when it is not open yet. Only a `JOINED` turn carries `Retry-After`, which the service spreads so that the students of a draw do not all come back at once. */
             readonly 200: {
                 headers: {
+                    readonly "Retry-After": components["headers"]["RetryAfter"];
                     readonly [name: string]: unknown;
                 };
                 content: {
