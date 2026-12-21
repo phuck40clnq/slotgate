@@ -1,0 +1,483 @@
+openapi: 3.0.3
+info:
+  title: Waiting Room API
+  version: 1.0.0
+  description: >
+    The order in which students enter a registration round, and the public keys that verify their admission tickets
+    (ADR-0017). Students reach it through the gateway only, at `/api/waiting-room` instead of `/api/v1/waiting-room`,
+    so their operations also list the errors that the gateway answers itself.
+
+paths:
+  /api/v1/waiting-room/me/rounds/{roundId}/turn:
+    post:
+      operationId: joinRound
+      summary: Join a round and get the calling student's turn
+      description: >
+        Before the opening time it changes nothing: the page counts down to `opensAt`, then joins at a random moment
+        before `drawsAt`, so that the joins of the opening do not all arrive at once. At `drawsAt` the round numbers
+        the students who joined by then in one random draw, so joining earlier within that time gains nothing. Every
+        second after, it numbers the new ones in arrival order. Until a turn has its number it is `JOINED`, and the
+        client repeats the request after `Retry-After`.
+
+
+        Repeating the request, also concurrently, from several tabs, as a retry after a lost response or after a
+        reload, returns the same turn for as long as it lasts, so a student is in the draw once and has one number. A
+        turn ends when its admission ticket is not taken within the claim window, when a submission registers every
+        section in it, or when the admission expires. A join after that gives a new number, at the back.
+      security:
+        - studentTicket: []
+      parameters:
+        - $ref: "#/components/parameters/RoundId"
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalUserId"
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+      responses:
+        "200":
+          description: >
+            The student's turn, or the times of the round when it is not open yet. Only a `JOINED` turn carries
+            `Retry-After`, which the service spreads so that the students of a draw do not all come back at once.
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TurnResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/StudentNotInRound"
+        "404":
+          $ref: "#/components/responses/RoundNotFound"
+        "409":
+          $ref: "#/components/responses/JoinRefused"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /api/v1/waiting-room/rounds/{roundId}/mark:
+    get:
+      operationId: getRoundMark
+      summary: Read the highest number admitted to a round
+      description: >
+        The mark is one value for the whole round, so a cache may keep it. A waiting student's position is their
+        number minus the mark, and the student is admitted once the mark reaches the number. A client reads again
+        after `Retry-After`.
+      security:
+        - studentTicket: []
+      parameters:
+        - $ref: "#/components/parameters/RoundId"
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+      responses:
+        "200":
+          description: The mark of the round, 0 while nobody is admitted
+          headers:
+            Retry-After:
+              $ref: "#/components/headers/RetryAfter"
+            Cache-Control:
+              description: >
+                How long the mark may be kept, as long as `Retry-After`. A shared cache must check the student ticket
+                before it answers, and keep the marks of each tenant apart.
+              schema:
+                type: string
+                maxLength: 64
+              example: "max-age=1"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoundMarkResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/RoundNotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /api/v1/waiting-room/me/rounds/{roundId}/admission-ticket:
+    post:
+      operationId: createAdmissionTicket
+      summary: Take the admission ticket of the calling student's turn
+      description: >
+        The first call must come within the claim window of the round, which starts when the mark reaches the student's
+        number; otherwise the turn is lost and its place freed. Repeating the request, also concurrently, as a retry
+        after a lost response or after a reload, issues another ticket that expires with the same admission, so it
+        never extends it.
+      security:
+        - studentTicket: []
+      parameters:
+        - $ref: "#/components/parameters/RoundId"
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalUserId"
+        - $ref: "./../headers/headers.openapi.yaml#/components/parameters/InternalTenantId"
+      responses:
+        "200":
+          description: Ticket issued; it is not stored, so there is nothing to read again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdmissionTicketResponse"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/TurnNotFound"
+        "409":
+          $ref: "#/components/responses/TurnNotReached"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /oauth2/jwks:
+    get:
+      operationId: getJwks
+      summary: Read the public keys that verify admission tickets
+      description: >
+        Called by the gateway only, from inside the platform; the gateway never exposes this path (API-07,
+        API-10). It declares no security scheme, because the keys are public. The path and the format are those of the
+        JWKS of `auth-service`, so the gateway reads both alike. The request changes nothing and may be repeated.
+      security: []
+      responses:
+        "200":
+          description: The public keys, one per signing key in use
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JwksResponse"
+        "500":
+          description: An unexpected failure the caller cannot fix (`INTERNAL_ERROR`)
+          content:
+            application/json:
+              schema:
+                $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+components:
+  securitySchemes:
+    studentTicket:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        A student ticket, signed by `auth-service`. The gateway verifies it and passes its `sub` in
+        `X-Internal-User-Id` and its `tenant` in `X-Internal-Tenant-Id`, the only places this service reads the caller
+        from; the service does not check the ticket.
+
+  parameters:
+    RoundId:
+      name: roundId
+      in: path
+      required: true
+      description: The ID of the registration round
+      schema:
+        type: string
+        format: uuid
+      example: "3c9d7e21-5b4f-4a8e-9f60-1d2e3f4a5b6c"
+
+  headers:
+    RetryAfter:
+      description: The seconds to wait before the next request
+      schema:
+        type: integer
+        format: int32
+        minimum: 1
+      example: 1
+
+  responses:
+    InvalidRequest:
+      description: >
+        The request breaks this contract, such as a malformed ID (`INVALID_REQUEST`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    Unauthorized:
+      description: >
+        The gateway found no valid student ticket (`GATEWAY_401`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    StudentNotInRound:
+      description: >
+        The student is not in the round's student list (`STUDENT_NOT_IN_ROUND`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    RoundNotFound:
+      description: >
+        No round of the tenant has this ID (`ROUND_NOT_FOUND`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    TurnNotFound:
+      description: >
+        The student has no turn in this round: they never joined, or the turn ended (`TURN_NOT_FOUND`). The client joins
+        again.
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    JoinRefused:
+      description: >
+        The round has closed (`ROUND_NOT_OPEN`), or the student's last admission ended and the round's wait before
+        joining again is not over (`REJOIN_TOO_EARLY`). Only `REJOIN_TOO_EARLY` carries `Retry-After`.
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    TurnNotReached:
+      description: >
+        The turn has no number yet, or the mark has not reached it (`TURN_NOT_REACHED`), or the round has closed
+        (`ROUND_NOT_OPEN`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    InternalError:
+      description: >
+        An unexpected failure the caller cannot fix, in this service (`INTERNAL_ERROR`) or in the gateway
+        (`GATEWAY_500`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    BadGateway:
+      description: >
+        The gateway could not connect to this service (`GATEWAY_502`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    ServiceUnavailable:
+      description: >
+        The gateway knows no instance of this service (`GATEWAY_503`), or this service cannot reach its database
+        (`SERVICE_UNAVAILABLE`); the caller may retry later
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+    GatewayTimeout:
+      description: >
+        The connection to this service, or its answer, timed out at the gateway (`GATEWAY_504`)
+      content:
+        application/json:
+          schema:
+            $ref: "./../error/error.openapi.yaml#/components/schemas/ErrorResponse"
+
+  schemas:
+    TurnResponse:
+      type: object
+      required:
+        - roundId
+        - termId
+        - state
+        - opensAt
+        - drawsAt
+        - closesAt
+      properties:
+        roundId:
+          type: string
+          format: uuid
+          description: The ID of the round
+          example: "3c9d7e21-5b4f-4a8e-9f60-1d2e3f4a5b6c"
+        termId:
+          type: string
+          format: uuid
+          description: The ID of the round's term, by which a client lists the student's registrations
+          example: "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
+        state:
+          type: string
+          description: >
+            `BEFORE_OPENING` until the opening time. Once joined, `JOINED` until the turn has its number, then
+            `WAITING` until the mark reaches it, then `ADMITTED`. A round without limits admits a student as soon as
+            the turn has its number.
+          enum:
+            - BEFORE_OPENING
+            - JOINED
+            - WAITING
+            - ADMITTED
+          example: WAITING
+        opensAt:
+          type: string
+          format: date-time
+          description: When the round opens, in UTC
+          example: "2026-12-21T01:00:00Z"
+        drawsAt:
+          type: string
+          format: date-time
+          description: >
+            When the round draws the numbers of the students who joined by then, in UTC: `opensAt` plus the round's
+            draw window, so the same as `opensAt` when every number follows arrival order
+          example: "2026-12-21T01:00:05Z"
+        closesAt:
+          type: string
+          format: date-time
+          description: When the round closes, in UTC
+          example: "2026-12-23T10:00:00Z"
+        number:
+          type: integer
+          format: int64
+          minimum: 1
+          description: >
+            The student's number in the round, from the draw or, after it, in arrival order; absent before the opening
+            time and while the turn is `JOINED`
+          example: 1542
+        mark:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The highest number admitted to the round; absent before the opening time
+          example: 1200
+
+    RoundMarkResponse:
+      type: object
+      required:
+        - mark
+      properties:
+        mark:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The highest number admitted to the round, which never goes down
+          example: 1200
+
+    AdmissionTicketResponse:
+      type: object
+      required:
+        - ticket
+        - expiresAt
+      properties:
+        ticket:
+          type: string
+          pattern: '^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$'
+          description: >
+            A JWT signed with RS256 by `waiting-room-service`, which the client sends in `X-Admission-Ticket` and the
+            gateway verifies against the JWKS of this service. Its claims are `iss`, `sub` set to the student ID, `aud`
+            set to `gateway`, `tenant`, `round` set to the round ID, `iat`, `exp` and `jti`.
+          example: "\
+            eyJhbGciOiJSUzI1NiIsImtpZCI6IndhaXRpbmctcm9vbS1rZXktMSJ9.eyJpc3MiOiJ3YWl0aW5nLXJvb20tc2VydmljZSIsInN1YiI6Ij\
+            dmMWMyYTRlLTNiNWQtNGU2Zi04YTliLTBjMWQyZTNmNGE1YiIsImF1ZCI6ImdhdGV3YXkiLCJ0ZW5hbnQiOiI0YjhlMmYxYy02YTNkLTRjN\
+            2UtOWYwYi0xZDJhM2M0ZTVmNjAiLCJyb3VuZCI6IjNjOWQ3ZTIxLTViNGYtNGE4ZS05ZjYwLTFkMmUzZjRhNWI2YyIsImlhdCI6MTc5Nzgx\
+            NDg2MCwiZXhwIjoxNzk3ODE1NDYwLCJqdGkiOiIzYzllMWYyYS01YjdkLTRjOGUtOWYwYS0xYjJjM2Q0ZTVmNjAifQ.ZXhhbXBsZS1zaWdu\
+            YXR1cmUtbm90LXZhbGlk"
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the admission and its ticket expire, in UTC; the same instant as the `exp` claim
+          example: "2026-12-21T01:11:00Z"
+
+    JwksResponse:
+      type: object
+      description: A JSON Web Key Set, as RFC 7517 defines it
+      required:
+        - keys
+      properties:
+        keys:
+          type: array
+          minItems: 1
+          description: The public keys; an admission ticket names its key in the `kid` of its header
+          items:
+            $ref: "#/components/schemas/JwkResponse"
+          example:
+            - kty: RSA
+              kid: "waiting-room-key-1"
+              use: sig
+              alg: RS256
+              n: "\
+                ool1I5tFVL1U5CB8RgQba7RxbwkvbbBv_R8474vjX7MfYRVGYSFHlzOMPXNfk1if9sNDLELV5xGjKJdviAriVBFtm7piLfR3As02\
+                c6VQlp81aoChV_lxY5hG6f3Dgs69F0Ynggei8CwcHsNcb_c4kthQL6SXLQaNH92HOY5R6HVTrXwbepNHL9vvL7TGPf1K3le4PmIc\
+                cfKdgu0JP6Gm7M_K_8Jv3pyHgfZKgkT5-YbaY6tAzg5Bisy62InOsWo3tFUNJ7S346AsevhBp3ETG6NdD2g4kYmv2kIuTQO8N2Ax\
+                06XMUpS89hXjg2ErDpkzdnV91wU0PuLumgch29_c7w"
+              e: "AQAB"
+
+    JwkResponse:
+      type: object
+      description: The public part of one RSA signing key, with the parameters of RFC 7518 section 6.3.1
+      required:
+        - kty
+        - kid
+        - use
+        - alg
+        - n
+        - e
+      properties:
+        kty:
+          type: string
+          enum:
+            - RSA
+          description: The key type
+          example: RSA
+        kid:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: The ID of the key, as in the header of the tickets it signed
+          example: "waiting-room-key-1"
+        use:
+          type: string
+          enum:
+            - sig
+          description: What the key is for; `sig` means signatures, in the spelling of RFC 7517
+          example: sig
+        alg:
+          type: string
+          enum:
+            - RS256
+          description: The algorithm of the signatures
+          example: RS256
+        n:
+          type: string
+          minLength: 342
+          maxLength: 683
+          pattern: '^[A-Za-z0-9_-]+$'
+          description: >
+            The modulus of the key, as its big-endian bytes in base64url without padding and without a leading zero
+            byte (RFC 7518 section 6.3.1.1): 342 characters for a key of 2048 bits, the least that RS256 allows, and
+            683 for one of 4096 bits. Assumption: no key is longer.
+          example: "\
+            ool1I5tFVL1U5CB8RgQba7RxbwkvbbBv_R8474vjX7MfYRVGYSFHlzOMPXNfk1if9sNDLELV5xGjKJdviAriVBFtm7piLfR3As02c6VQ\
+            lp81aoChV_lxY5hG6f3Dgs69F0Ynggei8CwcHsNcb_c4kthQL6SXLQaNH92HOY5R6HVTrXwbepNHL9vvL7TGPf1K3le4PmIccfKdgu0J\
+            P6Gm7M_K_8Jv3pyHgfZKgkT5-YbaY6tAzg5Bisy62InOsWo3tFUNJ7S346AsevhBp3ETG6NdD2g4kYmv2kIuTQO8N2Ax06XMUpS89hXj\
+            g2ErDpkzdnV91wU0PuLumgch29_c7w"
+        e:
+          type: string
+          minLength: 2
+          maxLength: 43
+          pattern: '^[A-Za-z0-9_-]+$'
+          description: >
+            The public exponent of the key, encoded as `n` is; `AQAB` is 65537. Assumption: no exponent is longer than
+            256 bits.
+          example: "AQAB"

@@ -4,3 +4,7 @@ apis:
     root: ../contracts/openapi/seat-inventory/seat-inventory.openapi.yaml
     x-openapi-ts:
       output: src/generated/seat-inventory.ts
+  waiting-room:
+    root: ../contracts/openapi/waiting-room/waiting-room.openapi.yaml
+    x-openapi-ts:
+      output: src/generated/waiting-room.ts
