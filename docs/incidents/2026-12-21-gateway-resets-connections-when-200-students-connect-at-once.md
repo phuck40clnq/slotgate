@@ -13,6 +13,8 @@
 
 In a load test of 200 students, 3 of the 200 connections to the gateway were reset before a request was sent. The students had not competed for a seat yet, and the section they competed for later was filled exactly. The queue of new connections on port 8080 holds 128 on this laptop, and tests confirm that macOS resets some connections of a burst that overflows it. Why the gateway emptied the queue too slowly in that run is still open.
 
+The symptom came back on 2026-12-21 at 09:07 UTC: 2 of 400 connections were reset. The gateway had served load for 5 minutes, and the CPU of the laptop was 77 % idle.
+
 ## Timeline
 
 The failure happened on 2026-12-20 in UTC, which was already 2026-12-21 in Vietnam. The script that ran the commands reported only that each one ran to its end, and wrote the exit codes and the output to a file. Nobody opened that file until the author had written a prediction for its numbers, so the failure was noticed more than eight hours later.
@@ -28,6 +30,8 @@ The failure happened on 2026-12-20 in UTC, which was already 2026-12-21 in Vietn
 | 20:56:22 | The contention itself passes: 10 seats held, 190 students refused as full |
 | 2026-12-21 05:35 | The file is read: the exit code is 99. The investigation starts |
 | 07:44 to 08:12 | Bursts of connections to a plain listener and to new gateways repeat the reset |
+| 09:02:13 | The gateway starts for a second series of measured runs |
+| 09:07:24 | 400 virtual users of that series open their connections at once; 2 are reset. The contention passes: 10 seats held, 390 students refused as full |
 
 ## Symptoms
 
@@ -91,6 +95,41 @@ Listen         Local Address
 
 `netstat -s -p tcp` cannot show an overflow on this laptop: every counter in it is 0, even `packet sent`.
 
+The same symptom came back in a second series of measured runs, on 2026-12-21. It ran on commit `b32f300`, where the code of the gateway is the same as on `b4dd3fb`. The same script, with `RUN_ID=c1601-2-3-400` and 400 students, ended with exit code 99:
+
+```text
+time="2026-12-21T16:07:24+07:00" level=warning msg="Request Failed" error="Post \"http://localhost:8080/api/seat-inventory/sections/09a0ea6c-c661-472a-95c4-23b7dd1dd256/holds\": dial tcp 127.0.0.1:8080: connect: connection reset by peer"
+time="2026-12-21T16:07:24+07:00" level=warning msg="Request Failed" error="Post \"http://localhost:8080/api/seat-inventory/sections/09a0ea6c-c661-472a-95c4-23b7dd1dd256/holds\": dial tcp 127.0.0.1:8080: connect: connection reset by peer"
+
+    ✗ the warm-up seat is held (201)
+      ↳  99% — ✓ 398 / ✗ 2
+    ✓ a seat is held (201) or the section is full (409)
+    ✓ the section has no seats left
+
+    refused_as_full................: 390    24.880853/s
+    seats_held.....................: 10     0.637971/s
+```
+
+The same query on the database of that series, for `load-c1601-2-3-400-%`, has the other 398 holds:
+
+```text
+             code             | capacity | reserved_seats | holds |         first_hold         |         last_hold          
+------------------------------+----------+----------------+-------+----------------------------+----------------------------
+ load-c1601-2-3-400-contended |       10 |             10 |    10 | 2026-12-21 09:07:38.999909 | 2026-12-21 09:07:39.020852
+ load-c1601-2-3-400-warmup    |      400 |            398 |   398 | 2026-12-21 09:07:23.97548  | 2026-12-21 09:07:24.549606
+```
+
+That gateway was not new, and it logged nothing between its start and its shutdown:
+
+```text
+{"@timestamp":"2026-12-21T16:02:13.600651+07:00","level":"INFO","logger_name":"com.example.gateway.GatewayServiceApplication","message":"Started GatewayServiceApplication in 11.846 seconds (process running for 14.283)"}
+{"@timestamp":"2026-12-21T16:14:43.13311+07:00","level":"INFO","logger_name":"org.springframework.boot.web.embedded.netty.GracefulShutdown","message":"Commencing graceful shutdown. Waiting for active requests to complete"}
+```
+
+Before the run it had received 5,300 requests for a seat, in one latency run and in 11 contention runs of 50 to 400 students. One of these runs, at 09:05:17 UTC, also had 400 students, and no connection was reset.
+
+Right before the run, `top -l 2 -s 1 -n 0` gave 77.21 % idle CPU and `sysctl -n vm.loadavg` a load average of 2.57. The script of the series kept these two numbers and not the output of the commands. Nobody sampled the queue of new connections in this series.
+
 ## Investigation
 
 The tests ran on the same laptop with bursts of connections that one program opens at the same moment. The gateway ran alone, from the jar of `b4dd3fb`.
@@ -98,11 +137,13 @@ The tests ran on the same laptop with bursts of connections that one program ope
 | # | Hypothesis | How it was tested | Result |
 |---|---|---|---|
 | 1 | The queue of new connections is full: 200 connections arrive before the gateway accepts the first ones, and macOS resets those past 128 | Bursts of 100 to 200 connections to a listener with a queue of 128. Bursts of 100 and 200 to new gateways; the first 11 of them with samples of `netstat -Lan` | Confirmed that an overflow causes resets. No burst of 128 or fewer was reset, on the listener or on a gateway. Of 11 bursts of 200 to a new gateway, 4 were, and the queue was at 128 in all 3 of them that were sampled |
-| 2 | A newly started gateway accepts connections more slowly, which is why 400 students passed in the measured runs | New gateways that got a burst of 200 at once, after 3,000 requests over 10 connections, or after a burst of 100; 5 runs each | Open. 1 of 5 new gateways reset a connection, and 0 of 5 in both other groups, which is too few to tell them apart |
-| 3 | The laptop was busy: these commands ran one after another, while the measured runs waited for 70 % idle CPU | The same burst of 200 to new gateways at two loads | Open, and likely to matter. At a load average of 32 to 46, noted for 5 of 6 bursts, 3 of the 6 were reset. At 8 to 16, 1 of 5 was |
+| 2 | A newly started gateway accepts connections more slowly, which is why 400 students passed in the measured runs | New gateways that got a burst of 200 at once, after 3,000 requests over 10 connections, or after a burst of 100; 5 runs each. The second series of measured runs | Not needed for a reset: in the second series, the gateway had served load for 5 minutes. It is open whether a new gateway makes a reset more likely. The runs are too few to tell: 1 of 5 new gateways reset a connection, and 0 of 5 in both other groups |
+| 3 | The laptop was busy: these commands ran one after another, while the measured runs waited for 70 % idle CPU | The same burst of 200 to new gateways at two loads. The second series of measured runs | Not needed for a reset: in the second series, the CPU was 77 % idle right before the run. A busy laptop may still make a reset more likely: at a load average of 32 to 46, noted for 5 of 6 bursts, 3 of the 6 were reset. At 8 to 16, 1 of 5 was |
 | 4 | The gateway accepts the connection and then closes it | The error k6 reports, and the gateway log | Unlikely: k6 failed in `connect`, before it sent a request, and the gateway logged nothing |
 
 The gateway of the incident had served 2,200 holds before the burst, over 10 connections. Having served requests is therefore not enough to prevent the resets.
+
+The second series shows the same symptom, not its cause. It opened 400 connections at once instead of 200, and without samples of the queue it cannot tell whether the queue overflowed.
 
 The program of rows 1 and 2, saved as `bursts.py`:
 
