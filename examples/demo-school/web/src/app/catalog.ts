@@ -25,7 +25,7 @@ export function useCatalog() {
   });
 }
 
-function indexByCode(catalog: Catalog): IndexedCatalog {
+export function indexByCode(catalog: Catalog): IndexedCatalog {
   return { ...catalog, byCode: new Map(catalog.sections.map((section) => [section.code, section])) };
 }
 

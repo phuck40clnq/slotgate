@@ -58,6 +58,12 @@ describe('SelectedHolds', () => {
     expect(screen.getByRole('row', { name: 'SIM100 1 Giải tích Đã đăng ký' })).toBeDefined();
   });
 
+  it('counts the credits of the chosen sections that the catalog of the school holds', async () => {
+    renderPage(<SelectedHolds />, { client: clientListing(registeredHold, aStudentHold()) });
+
+    expect(await screen.findByText('Đã chọn 3 tín chỉ.')).toBeDefined();
+  });
+
   it('puts the held seat that expires soonest first and says so, and registered seats last', async () => {
     renderPage(<SelectedHolds />, { client: clientListing(registeredHold, aStudentHold(), soonerHold) });
     await screen.findByRole('table');

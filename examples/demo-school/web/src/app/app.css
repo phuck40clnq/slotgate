@@ -169,6 +169,21 @@ button:focus-visible {
   color: #a4262c;
 }
 
+/* Room for a reason below, so that the columns stay in place when the first one shows. */
+.section-table th.action {
+  width: 11.25rem;
+}
+
+/* Why a section cannot be held, under its disabled button. The button keeps to one line, and this does not. */
+.hold-blocks {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.875rem;
+  white-space: normal;
+  text-wrap: balance;
+  color: #4a5868;
+}
+
 /* The seats left: many, a few, or none. The text says the same without the colour. */
 .seats {
   display: inline-block;
@@ -353,7 +368,10 @@ button:focus-visible {
 
   /* The button says by itself what it does, and lines up with those of the cards beside it. */
   .section-table td.action {
+    flex-direction: column;
+    gap: 0;
     margin-top: auto;
+    text-align: left;
   }
 
   .section-table td.action::before {
