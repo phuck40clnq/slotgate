@@ -29,6 +29,8 @@ public class SecurityConfig {
             .authorizeExchange(exchanges -> exchanges
                 .pathMatchers(HttpMethod.OPTIONS).permitAll()
                 .pathMatchers(HttpMethod.GET, "/actuator/health").permitAll()
+                // An uptime monitor checks health with HEAD, which gets the headers of a GET without its body.
+                .pathMatchers(HttpMethod.HEAD, "/actuator/health").permitAll()
                 .pathMatchers("/api/auth/**").permitAll()
                 .pathMatchers("/api/test/**").permitAll()
                 // A token names a student, and a student must not open a section. The route also forwards
