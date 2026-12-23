@@ -46,6 +46,8 @@ public class SecurityConfig {
                 // The use case checks the API key itself, as it does a password (ADR-0012).
                 .requestMatchers(HttpMethod.POST, "/api/v1/auth/student-tickets").permitAll()
                 .requestMatchers(HttpMethod.GET, "/oauth2/jwks", "/actuator/health").permitAll()
+                // An uptime monitor checks health with HEAD, which gets the headers of a GET without its body.
+                .requestMatchers(HttpMethod.HEAD, "/actuator/health").permitAll()
                 .anyRequest().denyAll()
             )
             // A denied path answers as if no operation served it, so it reveals nothing that exists there.

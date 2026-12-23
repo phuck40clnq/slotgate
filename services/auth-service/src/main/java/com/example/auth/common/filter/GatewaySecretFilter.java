@@ -33,9 +33,10 @@ public class GatewaySecretFilter extends OncePerRequestFilter {
     public static final String HEADER = "X-Internal-Gateway-Secret";
 
     private static final int MIN_LENGTH = 32;
-    // Health tells only whether the service is up, and the key set holds public keys. A hosting platform reads the
-    // first and the gateway reads the second, both without the secret.
-    private static final Set<String> OPEN_PATHS = Set.of("/actuator/health", "/oauth2/jwks");
+    private static final String HEALTH_PATH = "/actuator/health";
+    // Health tells only whether the service is up, and the key set holds public keys. A hosting platform and an uptime
+    // monitor read the first and the gateway reads the second, all without the secret.
+    private static final Set<String> OPEN_PATHS = Set.of(HEALTH_PATH, "/oauth2/jwks");
 
     private final byte[] secret;
     private final ObjectMapper objectMapper;
@@ -50,7 +51,11 @@ public class GatewaySecretFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return HttpMethod.GET.matches(request.getMethod()) && OPEN_PATHS.contains(request.getRequestURI());
+        String method = request.getMethod();
+        String path = request.getRequestURI();
+        // An uptime monitor checks health with HEAD, which gets the headers of a GET without its body.
+        return (HttpMethod.GET.matches(method) && OPEN_PATHS.contains(path))
+            || (HttpMethod.HEAD.matches(method) && HEALTH_PATH.equals(path));
     }
 
     @Override

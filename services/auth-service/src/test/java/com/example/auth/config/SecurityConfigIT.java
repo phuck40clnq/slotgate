@@ -43,6 +43,14 @@ class SecurityConfigIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void servesHealthToHeadRequest() {
+        ResponseEntity<Void> response =
+            rest.exchange("/actuator/health", HttpMethod.HEAD, HttpEntity.EMPTY, Void.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
+    @Test
     void letsTicketRequestsReachTheController() {
         // The controller rejects the empty body, which the security chain would have denied first.
         ResponseEntity<String> response = rest.postForEntity("/api/v1/auth/student-tickets", Map.of(), String.class);
