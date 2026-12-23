@@ -75,6 +75,18 @@ class GatewaySecretFilterIT extends PostgresIntegrationTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
+    // A HEAD answer has no body, so only its status tells what the filter did.
+    @ParameterizedTest(name = "HEAD {0}")
+    @CsvSource({
+        "/actuator/health, OK",
+        "/oauth2/jwks,     FORBIDDEN"
+    })
+    void opensOnlyHealthToHeadRequestWithoutTheSecret(String path, HttpStatus status) {
+        ResponseEntity<Void> response = stranger.exchange(urlOf(path), HttpMethod.HEAD, HttpEntity.EMPTY, Void.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(status);
+    }
+
     private ResponseEntity<ErrorResponse> call(HttpMethod method, String path, HttpHeaders headers) {
         headers.set("X-Request-Id", REQUEST_ID);
         return stranger.exchange(urlOf(path), method, new HttpEntity<>(headers), ErrorResponse.class);

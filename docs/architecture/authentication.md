@@ -30,7 +30,7 @@ sequenceDiagram
 | `POST /api/v1/auth/login` | Checks the password, publishes `UserLoggedIn`, returns an access token |
 | `GET /oauth2/jwks` | Serves the public key as a JSON Web Key Set |
 
-`auth-service` opens `register` and `login` in the `local` profile only, because anyone could register on a public address. It accepts nothing else but ticket requests, the key set and `GET /actuator/health`, and answers every other path or method with `404` `RESOURCE_NOT_FOUND`, so it reveals nothing that exists there.
+`auth-service` opens `register` and `login` in the `local` profile only, because anyone could register on a public address. It accepts nothing else but ticket requests, the key set, `GET /actuator/health` and `HEAD /actuator/health`. It answers every other path or method with `404` `RESOURCE_NOT_FOUND`, so it reveals nothing that exists there.
 
 ## Tokens
 
@@ -51,7 +51,7 @@ A student ticket also carries `scope`, `azp`, `tenant`, `auth_time` and `jti`, w
 ## Verification at the gateway
 
 - The gateway checks the signature against the key set at `OAUTH_JWK_SET_URI`, the expiry, and the audience `gateway`. It does not check the issuer.
-- Every `OPTIONS` request, `GET /actuator/health`, and every request to `/api/auth/**` or `/api/test/**`, passes without a token.
+- Every `OPTIONS` request, `GET /actuator/health`, `HEAD /actuator/health`, and every request to `/api/auth/**` or `/api/test/**`, passes without a token.
 - Any other request without a valid token is rejected with `401`.
 - `POST /api/seat-inventory/sections` is rejected with `403` even with a valid token, because a token names a student and a student must not open a section.
 - On a request with a valid token, the gateway sets `X-Internal-User-Id` to the `sub` claim, replacing any value the client sent.

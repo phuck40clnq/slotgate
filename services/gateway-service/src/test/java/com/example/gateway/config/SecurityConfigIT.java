@@ -55,6 +55,14 @@ class SecurityConfigIT {
         assertThat(response.getBody()).isEqualTo("{\"status\":\"UP\"}");
     }
 
+    @Test
+    void servesHealthToHeadRequestWithoutToken() {
+        ResponseEntity<Void> response =
+            rest.exchange("/actuator/health", HttpMethod.HEAD, HttpEntity.EMPTY, Void.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
     @ParameterizedTest(name = "path {0}")
     @ValueSource(strings = {SECTIONS_PATH, SECTIONS_PATH + "/"})
     void refusesToOpenSectionForStudentWithToken(String path) {

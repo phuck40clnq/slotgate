@@ -19,6 +19,7 @@ The server answers the pages of the school only, never Slot Gate. Every error bo
 | `DELETE /api/session` | Signs the student out |
 | `POST /api/tickets` | Hands the SDK a student ticket for the signed-in student, with the time it expires |
 | `GET /api/catalog` | The generated data of `server/src/catalog.ts`: each section by its Slot Gate code, the credits allowed and the time zone |
+| `GET /health` | Answers `200` with `{"status":"ok"}`, and `HEAD /health` answers `200`, without a session, for a host or an uptime monitor |
 
 ## Configuration
 

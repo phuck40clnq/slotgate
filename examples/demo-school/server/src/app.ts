@@ -36,6 +36,8 @@ const errorBody = {
 
 const cookieHeaders = { type: 'object', properties: { cookie: { type: 'string' } } } as const;
 
+const healthBody = { type: 'object', required: ['status'], properties: { status: { type: 'string' } } } as const;
+
 const signInBody = {
   type: 'object',
   required: ['username', 'password'],
@@ -157,6 +159,9 @@ export async function buildApp(dependencies: AppDependencies): Promise<FastifyIn
   app.setNotFoundHandler((_request, reply) =>
     reply.code(404).send({ code: 'NOT_FOUND', message: 'No route serves this path' }),
   );
+
+  // A host or an uptime monitor checks that the server is up, without a session; Fastify answers its HEAD too.
+  app.get('/health', { schema: { response: { 200: healthBody } } }, async () => ({ status: 'ok' }));
 
   app.post<{ Body: SignIn }>(
     '/api/session',

@@ -258,6 +258,24 @@ describe('GET /api/catalog', () => {
   });
 });
 
+describe('GET and HEAD /health', () => {
+  it('answers that the server is up without a session cookie', async () => {
+    const { app } = await serverWith();
+
+    const response = await app.inject({ method: 'GET', url: '/health' });
+
+    expect([response.statusCode, response.json()]).toEqual([200, { status: 'ok' }]);
+  });
+
+  it('answers the HEAD of an uptime monitor with 200 and no body', async () => {
+    const { app } = await serverWith();
+
+    const response = await app.inject({ method: 'HEAD', url: '/health' });
+
+    expect([response.statusCode, response.body]).toEqual([200, '']);
+  });
+});
+
 describe('an unknown path', () => {
   it('answers that no route serves it', async () => {
     const { app } = await serverWith();

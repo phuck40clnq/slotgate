@@ -70,6 +70,14 @@ class GatewaySecretFilterIT extends PostgresIntegrationTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
     }
 
+    @Test
+    void servesHealthToHeadRequestWithoutTheSecret() {
+        ResponseEntity<Void> response =
+            stranger.exchange(urlOf("/actuator/health"), HttpMethod.HEAD, HttpEntity.EMPTY, Void.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+    }
+
     private ResponseEntity<ErrorResponse> call(HttpMethod method, String path, HttpHeaders headers) {
         headers.set("X-Request-Id", REQUEST_ID);
         return stranger.exchange(urlOf(path), method, new HttpEntity<>(headers), ErrorResponse.class);
