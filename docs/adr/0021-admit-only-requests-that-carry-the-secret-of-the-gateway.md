@@ -36,7 +36,7 @@ Give the platform one secret, in the variable `GATEWAY_SECRET` of the gateway an
 - The gateway calls every service by `https`, except on `localhost`, because the secret travels with each request.
 - A service checks the header before any other part of the request, and compares in constant time.
 - Without the right value, a service answers `403` with `GATEWAY_REQUIRED`, and logs the path and the request ID but never the value it received.
-- `GET /actuator/health` and `GET /oauth2/jwks` pass without the header: the first tells only whether the service is up, and the second holds public keys. Every other path needs it, `GET /actuator/metrics` included.
+- `GET /actuator/health`, `HEAD /actuator/health` and `GET /oauth2/jwks` pass without the header: health tells only whether the service is up, and an uptime monitor asks for it with `HEAD`; the key set holds public keys. Every other path needs it, `GET /actuator/metrics` included.
 - The secret has at least 32 characters, and the gateway or a service without one does not start. Only the `local` profile has a default, which is public and protects nothing.
 - An operator who opens sections directly on `seat-inventory-service` sends the same header.
 - The contracts describe what a caller sends through the gateway, so no operation lists this header. It is defined once in [`headers.openapi.yaml`](../../contracts/openapi/headers/headers.openapi.yaml).
